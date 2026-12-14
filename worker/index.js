@@ -2,32 +2,47 @@
  * 我們回來了 — 通知服務（Cloudflare Worker）
  * 定時讀 Google 試算表的資料，用網頁推播（Web Push）通知爺爺奶奶和孫子。
  *
- * 環境變數（在 Cloudflare 後台設定，都設成「秘密」）：
- *   GAS_URL        Apps Script 的 /exec 網址
- *   SECRET         和 Apps Script 共用的密碼
- *   VAPID_PUBLIC   推播公鑰（base64url）
- *   VAPID_PRIVATE  推播私鑰（base64url）
- *   VAPID_SUBJECT  mailto:你的信箱
- *   SITE_URL       網站網址（結尾要有 /）
- * 排程（Cron Triggers，UTC 時間）：
- *   0 12 * * *  台灣 20:00 前一晚提醒
- *   0 1 * * *   台灣 09:00 當天午餐
- *   0 7 * * *   台灣 15:00 當天晚餐
+ * 不需要手動輸入任何密碼：
+ *  - 推播金鑰：第一次使用時自己產生，存在 KV（綁定名稱 KV），公鑰由 /vapid-public 提供給網站
+ *  - 通關密碼：Apps Script 執行一次 pairPushService()，自動產生並送到 /pair（只接受第一次）
+ * 一般變數：GAS_URL、SITE_URL、VAPID_SUBJECT
+ * 排程（Cron Triggers，UTC）：0 12 * * *（台灣 20:00）、0 1 * * *（09:00）、0 7 * * *（15:00）
  */
 const CRON_KIND = { '0 12 * * *': 'eve', '0 1 * * *': 'lunch', '0 7 * * *': 'dinner' };
+
+const CORS = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'Content-Type' };
 
 export default {
   async fetch(req, env, ctx) {
     const url = new URL(req.url);
+    if (req.method === 'OPTIONS') return new Response(null, { headers: CORS });
+    if (url.pathname === '/vapid-public') {
+      const v = await getVapid(env);
+      return Response.json({ publicKey: v.publicKey }, { headers: { ...CORS, 'Cache-Control': 'public, max-age=300' } });
+    }
+    if (req.method === 'POST' && url.pathname === '/pair') {
+      let body = {}; try { body = await req.json(); } catch (e) {}
+      const s = String(body.secret || '');
+      if (s.length < 24) return Response.json({ error: 'secret too short' }, { status: 400 });
+      const cur = await getSecret(env);
+      if (cur && cur !== s) return Response.json({ error: 'already paired' }, { status: 409 });
+      if (!cur) await env.KV.put('secret', s);
+      return Response.json({ ok: true });
+    }
     if (req.method === 'POST' && url.pathname === '/notify') {
-      let body = {};
-      try { body = await req.json(); } catch (e) {}
-      if (!env.SECRET || body.secret !== env.SECRET) return new Response('forbidden', { status: 403 });
+      let body = {}; try { body = await req.json(); } catch (e) {}
+      const secret = await getSecret(env);
+      if (!secret || body.secret !== secret) return new Response('forbidden', { status: 403 });
       ctx.waitUntil(run(env, body.kind || 'new', body.mealId, body.endpoint));
       return Response.json({ ok: true });
     }
-    if (url.pathname === '/test' && env.SECRET && url.searchParams.get('secret') === env.SECRET) {
-      return Response.json(await run(env, url.searchParams.get('kind') || 'test'));
+    if (url.pathname === '/status') {
+      const out = { paired: !!(await getSecret(env)), vapid: !!(await env.KV.get('vapid')) };
+      if (out.paired) {
+        try { const d = await gas(env, 'pushData'); out.gas = 'ok'; out.subscriptions = d.subs.length; out.meals = d.state.meals.length; }
+        catch (e) { out.gas = String(e.message || e); }
+      }
+      return Response.json(out, { headers: CORS });
     }
     return new Response('我們回來了 通知服務運作中', { headers: { 'content-type': 'text/plain; charset=utf-8' } });
   },
@@ -36,6 +51,20 @@ export default {
     if (kind) ctx.waitUntil(run(env, kind));
   }
 };
+
+async function getSecret(env) { return env.SECRET || (await env.KV.get('secret')) || ''; }
+
+// 推播金鑰：第一次用時產生並存起來
+async function getVapid(env) {
+  const saved = await env.KV.get('vapid', 'json');
+  if (saved) return saved;
+  const kp = await crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign', 'verify']);
+  const jwk = await crypto.subtle.exportKey('jwk', kp.privateKey);
+  const raw = new Uint8Array(await crypto.subtle.exportKey('raw', kp.publicKey));
+  const v = { publicKey: b64u(raw), privateJwk: { kty: 'EC', crv: 'P-256', x: jwk.x, y: jwk.y, d: jwk.d } };
+  await env.KV.put('vapid', JSON.stringify(v));
+  return v;
+}
 
 /* ---------------- 要通知什麼 ---------------- */
 const WEEK = ['日', '一', '二', '三', '四', '五', '六'];
@@ -107,7 +136,7 @@ export function buildMessages(data, kind, mealId, siteUrl, endpoint) {
 async function gas(env, action, payload = {}) {
   const r = await fetch(env.GAS_URL, {
     method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-    body: JSON.stringify({ action, payload: { ...payload, secret: env.SECRET } }), redirect: 'follow'
+    body: JSON.stringify({ action, payload: { ...payload, secret: await getSecret(env) } }), redirect: 'follow'
   });
   const j = await r.json();
   if (j.error) throw new Error(j.error);
@@ -116,12 +145,13 @@ async function gas(env, action, payload = {}) {
 
 async function run(env, kind, mealId, endpoint) {
   const data = await gas(env, 'pushData');
+  const vapid = await getVapid(env);
   const msgs = buildMessages(data, kind, mealId, env.SITE_URL, endpoint);
   const gone = [];
   let sent = 0;
   for (const { sub, payload } of msgs) {
     try {
-      const status = await sendPush(sub, JSON.stringify(payload), env);
+      const status = await sendPush(sub, JSON.stringify(payload), vapid, env.VAPID_SUBJECT);
       if (status === 404 || status === 410) gone.push(sub.endpoint);
       else if (status < 300) sent++;
     } catch (e) { /* 單一裝置失敗不影響其他人 */ }
@@ -163,21 +193,19 @@ export async function encryptPayload(p256dh, authSecret, plaintext) {
   return concat(header, asPublic, ct);
 }
 
-export async function vapidAuth(endpoint, env) {
-  const pub = unb64u(env.VAPID_PUBLIC);
-  const jwk = { kty: 'EC', crv: 'P-256', x: b64u(pub.slice(1, 33)), y: b64u(pub.slice(33, 65)), d: env.VAPID_PRIVATE, ext: true };
-  const key = await crypto.subtle.importKey('jwk', jwk, { name: 'ECDSA', namedCurve: 'P-256' }, false, ['sign']);
+export async function vapidAuth(endpoint, vapid, subject) {
+  const key = await crypto.subtle.importKey('jwk', { ...vapid.privateJwk, ext: true }, { name: 'ECDSA', namedCurve: 'P-256' }, false, ['sign']);
   const head = b64u(enc.encode(JSON.stringify({ typ: 'JWT', alg: 'ES256' })));
-  const claims = b64u(enc.encode(JSON.stringify({ aud: new URL(endpoint).origin, exp: Math.floor(Date.now() / 1000) + 12 * 3600, sub: env.VAPID_SUBJECT })));
+  const claims = b64u(enc.encode(JSON.stringify({ aud: new URL(endpoint).origin, exp: Math.floor(Date.now() / 1000) + 12 * 3600, sub: subject })));
   const sig = await crypto.subtle.sign({ name: 'ECDSA', hash: 'SHA-256' }, key, enc.encode(head + '.' + claims));
-  return `vapid t=${head}.${claims}.${b64u(sig)}, k=${env.VAPID_PUBLIC}`;
+  return `vapid t=${head}.${claims}.${b64u(sig)}, k=${vapid.publicKey}`;
 }
 
-export async function sendPush(sub, payload, env) {
+export async function sendPush(sub, payload, vapid, subject) {
   const body = await encryptPayload(sub.p256dh, sub.auth, payload);
   const r = await fetch(sub.endpoint, {
     method: 'POST',
-    headers: { Authorization: await vapidAuth(sub.endpoint, env), 'Content-Encoding': 'aes128gcm',
+    headers: { Authorization: await vapidAuth(sub.endpoint, vapid, subject), 'Content-Encoding': 'aes128gcm',
       'Content-Type': 'application/octet-stream', TTL: '86400', Urgency: 'high' },
     body
   });

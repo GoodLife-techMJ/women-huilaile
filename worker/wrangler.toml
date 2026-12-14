@@ -4,3 +4,8 @@ compatibility_date = "2025-12-01"
 
 [triggers]
 crons = ["0 12 * * *", "0 1 * * *", "0 7 * * *"]
+
+# 存推播金鑰和配對密碼（Cloudflare 後台建立後填入 id）
+# [[kv_namespaces]]
+# binding = "KV"
+# id = "..."

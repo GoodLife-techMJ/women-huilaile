@@ -344,18 +344,40 @@ const IS_IOS = /iPhone|iPad|iPod/.test(UA) || (/Macintosh/.test(UA) && navigator
 const IN_APP = /Line\/|FBAN|FBAV|Instagram|MicroMessenger/i.test(UA);
 const STANDALONE = (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true;
 const PUSH_OK = 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
-let pushState = 'checking', pushSub = null;
+let pushState = 'checking', pushSub = null, pushKey = '';
 const SHARE_SVG = '<svg class="share" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M7.5 7.5 12 3l4.5 4.5M5 11v8.5A1.5 1.5 0 0 0 6.5 21h11a1.5 1.5 0 0 0 1.5-1.5V11" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 
 function b64uToBytes(s){ s = s.replace(/-/g,'+').replace(/_/g,'/'); while (s.length % 4) s += '='; return Uint8Array.from(atob(s), c => c.charCodeAt(0)); }
+async function serverKey(){
+  if (pushKey) return pushKey;
+  const r = await fetch(window.PUSH_URL.replace(/\/$/, '') + '/vapid-public');
+  pushKey = (await r.json()).publicKey;
+  return pushKey;
+}
+function sameKey(sub, key){
+  try {
+    const a = new Uint8Array(sub.options.applicationServerKey), b = b64uToBytes(key);
+    return a.length === b.length && a.every((x, i) => x === b[i]);
+  } catch(e) { return true; }                       // 瀏覽器不支援比對時就當作相同
+}
 function pushDismissed(){ try { return Number(localStorage.getItem('push-later') || 0) > Date.now(); } catch(e){ return false; } }
 
 async function initPush(){
   if (IN_APP) { pushState = 'inapp'; return render(); }
-  if (!PUSH_OK || !window.VAPID_PUBLIC) { pushState = (IS_IOS && !STANDALONE) ? 'ios-home' : 'unsupported'; return render(); }
+  if (!PUSH_OK || !window.PUSH_URL) { pushState = (IS_IOS && !STANDALONE) ? 'ios-home' : 'unsupported'; return render(); }
   let reg;
   try { reg = await navigator.serviceWorker.register('sw.js'); } catch(e) { pushState = 'unsupported'; return render(); }
   try { pushSub = await reg.pushManager.getSubscription(); } catch(e) { pushSub = null; }
+  if (pushSub) {                                   // 通知服務換過金鑰時，舊的訂閱要重新開
+    try {
+      const key = await serverKey();
+      if (!sameKey(pushSub, key)) {
+        const old = pushSub.endpoint; await pushSub.unsubscribe(); pushSub = null;
+        call('unsubscribe', { endpoint: old }).catch(()=>{});
+        try { localStorage.removeItem('push-synced') } catch(e){}
+      }
+    } catch(e) {}
+  }
   if (pushSub && Notification.permission === 'granted') {
     pushState = 'on';
     syncSub();                                     // 名字或身分換了也會更新
@@ -378,7 +400,7 @@ async function enablePush(){
     const perm = await Notification.requestPermission();      // 一定要在按下按鈕時才問
     if (perm !== 'granted') { pushState = perm === 'denied' ? 'denied' : 'default'; return render(); }
     const reg = await navigator.serviceWorker.ready;
-    pushSub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64uToBytes(window.VAPID_PUBLIC) });
+    pushSub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64uToBytes(await serverKey()) });
     try { localStorage.removeItem('push-synced') } catch(e){}
     await call('subscribe', subPayload());
     try { localStorage.setItem('push-synced', subPayload().endpoint + '|' + subPayload().role + '|' + subPayload().memberId) } catch(e){}

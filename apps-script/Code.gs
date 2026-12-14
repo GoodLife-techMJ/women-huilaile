@@ -21,8 +21,8 @@ const SHEETS = {
   Subs:    ['endpoint', 'p256dh', 'auth', 'role', 'memberId', 'created']   // 手機通知的訂閱
 };
 // 通知服務用的設定放在「專案設定 → 指令碼屬性」，不寫在程式裡：
-//   SECRET      和 Cloudflare Worker 共用的密碼
 //   WORKER_URL  Cloudflare Worker 的網址（例如 https://women-huilaile-push.xxx.workers.dev）
+//   SECRET      和 Worker 共用的通關密碼：不用自己填，在編輯器執行一次 pairPushService() 會自動產生並配對
 function prop_(k) { return PropertiesService.getScriptProperties().getProperty(k) || ''; }
 function checkSecret_(p) { const s = prop_('SECRET'); if (!s || p.secret !== s) throw new Error('forbidden'); }
 function notify_(kind, mealId, endpoint) {
@@ -32,6 +32,19 @@ function notify_(kind, mealId, endpoint) {
     UrlFetchApp.fetch(url.replace(/\/$/, '') + '/notify', { method: 'post', contentType: 'application/json',
       payload: JSON.stringify({ secret, kind, mealId, endpoint }), muteHttpExceptions: true });
   } catch (e) {}
+}
+// 在編輯器選這個函式按「執行」一次：自動產生通關密碼並和通知服務配對（密碼不會顯示出來）
+function pairPushService() {
+  const url = prop_('WORKER_URL');
+  if (!url) throw new Error('請先在指令碼屬性設定 WORKER_URL');
+  let secret = prop_('SECRET');
+  if (!secret) {
+    secret = Utilities.getUuid().replace(/-/g, '') + Utilities.getUuid().replace(/-/g, '');
+    PropertiesService.getScriptProperties().setProperty('SECRET', secret);
+  }
+  const r = UrlFetchApp.fetch(url.replace(/\/$/, '') + '/pair', { method: 'post', contentType: 'application/json',
+    payload: JSON.stringify({ secret }), muteHttpExceptions: true });
+  Logger.log('配對結果：' + r.getResponseCode() + ' ' + r.getContentText());
 }
 const DEFAULT_WANT = ['茭白筍炒絞肉', '毛豆炒絞肉', '苦瓜鑲肉', '辣牛肉', '蘿蔔滷牛肉', '蒜苗炒香腸或臘肉', '馬鈴薯炒蕃茄', '蕃茄豆腐', '爺爺牌滷蛋'];
 const DEFAULT_TAKE = ['高麗菜水餃', '韭菜水餃', '豆乾', '酸菜（煮酸菜麵版）', '酸菜（辣）', '辣牛肉'];

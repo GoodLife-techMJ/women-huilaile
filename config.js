@@ -5,5 +5,5 @@ window.API_URL = 'https://script.google.com/macros/s/AKfycbwm64U-qa56ZCsYTClUJkg
 // 網站樣式（themes/ 資料夾裡的檔名）：菜市場 × iOS 26
 window.THEME = 'market-ios';
 
-// 手機通知的公鑰（公開的，沒關係）
-window.VAPID_PUBLIC = 'BGpGEFicsHSZpAfvkVJMZtsobYe83IG2CcANuZdtV-ox88-MPsf88ki_uFiSvkZBzhJF11VHfBMDccCaMalHHEM';
+// 通知服務（Cloudflare Worker）的網址
+window.PUSH_URL = 'https://women-huilaile-push.zijie-cf.workers.dev';
