@@ -1,0 +1,330 @@
+/* ================= 資料連線 ================= */
+const API = (window.API_URL || '').trim();
+const PAGE = document.body.dataset.page;          // 'kid' 或 'elder'
+
+async function call(action, payload){
+  if (!API) return Mock[action](payload || {});   // 還沒設定網址時：本機預覽模式
+  const r = await fetch(API, {
+    method: 'POST',
+    headers: { 'Content-Type': 'text/plain;charset=utf-8' },   // 用 text/plain 避免跨網域預檢
+    body: JSON.stringify({ action, payload: payload || {} })
+  });
+  const j = await r.json();
+  if (j.error) throw new Error(j.error);
+  return j;
+}
+
+/* 本機預覽：資料存在瀏覽器裡 */
+const Mock = (() => {
+  const K = 'family-meal-mock';
+  const blank = () => ({ members:[], meals:[], replies:[],
+    menu:['茭白筍炒絞肉','毛豆炒絞肉','苦瓜鑲肉','辣牛肉','蘿蔔滷牛肉','蒜苗炒香腸或臘肉','馬鈴薯炒蕃茄','蕃茄豆腐','爺爺牌滷蛋'],
+    takeMenu:['高麗菜水餃','韭菜水餃','豆乾','酸菜（煮酸菜麵版）','酸菜（辣）','辣牛肉'] });
+  const load = () => { try { return JSON.parse(localStorage.getItem(K)) || blank() } catch(e){ return blank() } };
+  const save = d => { try { localStorage.setItem(K, JSON.stringify(d)) } catch(e){} };
+  const id = () => Math.random().toString(36).slice(2, 10);
+  return {
+    state(){ const d = load(); const t = todayStr();
+      d.meals = d.meals.filter(m => m.date >= t).sort((a,b)=>(a.date+a.meal).localeCompare(b.date+b.meal));
+      return JSON.parse(JSON.stringify(d)); },
+    saveMember(p){ const d = load(); const i = p.id || id(); const o = d.members.find(m=>m.id===i);
+      if (o) Object.assign(o, {name:p.name, role:p.role, avatar:p.avatar||o.avatar});
+      else d.members.push({id:i, name:p.name, role:p.role, avatar:p.avatar||''});
+      save(d); return {id:i}; },
+    createMeal(p){ const d = load(); const dup = d.meals.find(m=>m.date===p.date&&m.meal===p.meal);
+      if (dup) return {id:dup.id}; const i = id(); d.meals.push({id:i, ...p}); save(d); return {id:i}; },
+    deleteMeal(p){ const d = load(); d.meals = d.meals.filter(m=>m.id!==p.id); save(d); return {}; },
+    reply(p){ const d = load(); d.replies = d.replies.filter(r=>!(r.mealId===p.mealId&&r.memberId===p.memberId));
+      d.replies.push({...p, wants:JSON.stringify(p.wants||[]), takeout:JSON.stringify(p.takeout||{})}); save(d); return {}; },
+    addDish(p){ const d = load(); const k = p.type==='take'?'takeMenu':'menu'; const n=(p.name||'').trim(); if(n&&!d[k].includes(n)) d[k].push(n); save(d); return {}; },
+    removeDish(p){ const d = load(); const k = p.type==='take'?'takeMenu':'menu'; d[k] = d[k].filter(x=>x!==p.name); save(d); return {}; }
+  };
+})();
+
+/* ================= 小工具 ================= */
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function todayStr(d = new Date()){ return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); }
+const WEEK = ['日','一','二','三','四','五','六'];
+function whenText(m){
+  const [y,mo,da] = m.date.split('-').map(Number);
+  const d = new Date(y, mo-1, da);
+  const diff = Math.round((d - new Date(new Date().toDateString())) / 864e5);
+  const rel = diff===0 ? '今天' : diff===1 ? '明天' : diff===2 ? '後天' : '';
+  return `${mo}月${da}日（${WEEK[d.getDay()]}）${m.meal}` + (rel ? `<div class="hint" style="font-size:24px">${rel}</div>` : '');
+}
+function shortWhen(m){ const [,mo,da] = m.date.split('-').map(Number); const d=new Date(m.date+'T00:00');
+  return `${mo}/${da}（${WEEK[d.getDay()]}）${m.meal}`; }
+function avatar(m, cls=''){
+  if (m && m.avatar) return `<img class="av ${cls}" src="${esc(m.avatar)}" alt="">`;
+  return `<span class="av ${cls}">${esc((m && m.name || '?').slice(0,1))}</span>`;
+}
+function toast(t){ const el = $('#toast'); el.textContent = t; el.classList.add('show');
+  clearTimeout(toast.t); toast.t = setTimeout(()=>el.classList.remove('show'), 1600); }
+const isElder = m => m && m.role === 'elder';
+const parseJ = (s, d) => { try { return typeof s === 'string' ? JSON.parse(s || 'null') ?? d : (s ?? d) } catch(e){ return d } };
+
+/* ================= 狀態 ================= */
+let S = { members:[], menu:[], takeMenu:[], meals:[], replies:[] };
+let meId = (()=>{ try { return localStorage.getItem('family-meal-me') } catch(e){ return null } })();
+let curMeal = null, mode = null, pending = null, draft = null;
+
+const me = () => S.members.find(m => m.id === meId);
+const mealOf = () => S.meals.find(m => m.id === curMeal) || S.meals[0];
+function replyOf(mealId, memberId){
+  const r = S.replies.find(r => r.mealId === mealId && r.memberId === memberId);
+  return r ? { coming:r.coming, wants:parseJ(r.wants,[]), custom:r.custom||'', takeout:parseJ(r.takeout,{}), note:r.note||'' }
+           : { coming:'', wants:[], custom:'', takeout:{}, note:'' };
+}
+
+async function refresh(){
+  try { S = await call('state'); }
+  catch(e){ toast('連線不穩，再試一次'); return; }
+  if (meId && (!me() || isElder(me()))) meId = null;
+  render();
+}
+
+/* ================= 畫面 ================= */
+function render(){
+  if (PAGE === 'elder') return renderElder();
+  if (!meId || mode === 'setup') return renderSetup();
+  return renderKid();
+}
+
+function header(){
+  const m = me();
+  return `<div class="top">${avatar(m)}<div class="who">${esc(m.name)}</div>
+    <button onclick="openSetup()">改名字／照片</button></div>`;
+}
+function tabs(){
+  if (S.meals.length < 2) return '';
+  const cur = mealOf();
+  return `<div class="tabs">${S.meals.map(m =>
+    `<button class="tab ${m.id===cur.id?'on':''}" onclick="pickMeal('${m.id}')">${shortWhen(m)}</button>`).join('')}</div>`;
+}
+function comingList(meal){
+  const kids = S.members.filter(m => !isElder(m));
+  const yes = kids.filter(k => replyOf(meal.id, k.id).coming === 'yes');
+  const no  = kids.filter(k => replyOf(meal.id, k.id).coming === 'no');
+  const wait = kids.filter(k => !replyOf(meal.id, k.id).coming);
+  return { yes, no, wait };
+}
+
+/* ---------- 孫子頁 ---------- */
+function renderKid(){
+  const meal = mealOf();
+  let h = header();
+  if (!meal) {
+    h += `<div class="card" style="text-align:center"><h2>現在還沒有聚餐</h2>
+      <div class="hint">發起一場，讓大家一起回家吃飯！</div>
+      <button class="big go" onclick="openCreate()">＋ 發起聚餐</button></div>`;
+    $('#app').innerHTML = h; return;
+  }
+  const r = draft && draft.mealId === meal.id ? draft : (draft = { mealId: meal.id, ...replyOf(meal.id, meId) });
+  const { yes, wait } = comingList(meal);
+  const wantCount = d => S.replies.filter(x => x.mealId===meal.id && x.memberId!==meId && x.coming!=='no' && parseJ(x.wants,[]).includes(d)).length + (r.wants.includes(d)?1:0);
+
+  h += tabs();
+  h += `<div class="card"><div class="when">${whenText(meal)}</div>
+    ${meal.note ? `<div class="note">📣 ${esc(meal.note)}</div>` : ''}
+    <button class="big go ${r.coming==='yes'?'on':''} ${r.coming==='no'?'dim':''}" onclick="setComing('yes')">${r.coming==='yes'?'✓ ':'🏠 '}我要回家吃</button>
+    <button class="big no ${r.coming==='no'?'on':''}" onclick="setComing('no')">${r.coming==='no'?'✓ ':''}這次不回去</button>
+  </div>`;
+
+  h += `<div class="card"><div class="count">會回家吃飯 <b>${yes.length}</b> 人</div>
+    <div class="people">${yes.map(p=>`<div class="person">${avatar(p)}${esc(p.name)}</div>`).join('') || '<div class="hint">還沒有人回覆，當第一個！</div>'}</div>
+    ${wait.length ? `<div class="hint" style="margin-top:10px">還沒回覆：${wait.map(p=>esc(p.name)).join('、')}</div>` : ''}</div>`;
+
+  h += `<div class="card wantsec"><h2>🍲 孫子想吃</h2>
+    <div class="hint" style="margin-bottom:10px">點想吃的菜，可以選好幾樣</div>
+    <div class="dishes">${S.menu.map(d => { const c = wantCount(d);
+      return `<button class="dish ${r.wants.includes(d)?'on':''}" onclick="toggleWant('${esc(d)}')"><span class="ck">${r.wants.includes(d)?'✓':''}</span><span class="dn">${esc(d)}</span>${c?`<small>${c} 人想吃</small>`:''}</button>`; }).join('')}</div>
+    <label class="t">其他想吃的</label>
+    <input type="text" id="custom" value="${esc(r.custom)}" placeholder="例如：奶奶的紅豆湯" oninput="edit('custom',this.value)">
+  </div>`;
+
+  h += `<div class="card takesec"><div class="thanks">謝謝爺爺奶奶<br>填滿冰箱 ❤️</div>
+    <h2 style="color:var(--orange)">🥡 外帶區</h2>
+    <div class="hint" style="margin-bottom:6px">想帶回家的，按 ＋ 選幾份</div>
+    ${S.takeMenu.map(d => { const q = r.takeout[d] || 0;
+      return `<div class="row"><div class="n">${esc(d)}</div><div class="ctl">
+        <button class="step" onclick="stepTake('${esc(d)}',-1)" aria-label="少一份">−</button>
+        <div class="qty ${q?'':'z'}">${q}</div>
+        <button class="step" onclick="stepTake('${esc(d)}',1)" aria-label="多一份">＋</button></div></div>`; }).join('')}
+  </div>`;
+
+  h += `<div class="card"><label class="t" style="margin-top:0">想跟爺爺奶奶說的話</label>
+    <textarea id="note" placeholder="例如：會晚一點到，大概 7 點" oninput="edit('note',this.value)">${esc(r.note)}</textarea></div>`;
+
+  h += `<button class="big plain" onclick="openCreate()">＋ 發起新的聚餐</button>
+        <button class="big plain" onclick="openMenu()">✏️ 編輯菜單</button>
+        ${meal.createdBy===meId ? `<button class="big plain" style="color:var(--red);border-color:var(--red)" onclick="delMeal()">取消這場聚餐</button>`:''}`;
+  $('#app').innerHTML = h;
+}
+
+/* ---------- 爺爺奶奶頁（只看結果，字最大） ---------- */
+function renderElder(){
+  const meal = mealOf();
+  let h = `<div class="gp"><div class="elder-title">🏠 我們回來了</div>`;
+  if (!meal) {
+    h += `<div class="card" style="text-align:center"><h2 style="font-size:32px">這幾天還沒有人約</h2>
+      <button class="big go" onclick="openCreate()">叫孫子回來吃飯</button></div>
+      <button class="big plain" onclick="refresh().then(()=>toast('已更新'))">🔄 重新看一次</button></div>`;
+    $('#app').innerHTML = h; return;
+  }
+  const { yes, wait } = comingList(meal);
+  const rs = yes.map(p => ({ p, r: replyOf(meal.id, p.id) }));
+
+  const wantTally = {};
+  rs.forEach(({p, r}) => r.wants.forEach(d => (wantTally[d] = wantTally[d] || []).push(p.name)));
+  const takeTally = {};
+  S.members.filter(m=>!isElder(m)).forEach(p => { const r = replyOf(meal.id, p.id);
+    Object.entries(r.takeout).forEach(([d, q]) => { if (q>0) { (takeTally[d] = takeTally[d] || {n:0, who:[]}); takeTally[d].n += q; takeTally[d].who.push(`${p.name} ${q}`); } }); });
+  const customs = S.members.map(p => ({p, r: replyOf(meal.id, p.id)})).filter(x => x.r.custom && x.r.coming!=='no');
+  const notes = S.members.map(p => ({p, r: replyOf(meal.id, p.id)})).filter(x => x.r.note);
+
+  h += tabs();
+  h += `<div class="card" style="text-align:center"><div class="when">${whenText(meal)}</div>
+    ${meal.note ? `<div class="note">📣 ${esc(meal.note)}</div>` : ''}</div>`;
+
+  h += `<div class="card"><div class="count">會回來吃飯 <b>${yes.length}</b> 人</div>
+    <div class="people">${yes.map(p=>`<div class="person">${avatar(p)}${esc(p.name)}</div>`).join('') || '<div class="hint" style="font-size:24px">還沒有人回覆</div>'}</div>
+    ${wait.length ? `<div class="hint" style="margin-top:12px;font-size:24px">還沒說：${wait.map(p=>esc(p.name)).join('、')}</div>` : ''}</div>`;
+
+  const wl = Object.entries(wantTally).sort((a,b)=>b[1].length-a[1].length);
+  h += `<div class="card wantsec"><h2 style="font-size:32px">🍲 孫子想吃</h2>
+    ${wl.map(([d, who]) => `<div class="tally"><div>${esc(d)}<span>${who.map(esc).join('、')}</span></div><b>${who.length} 人</b></div>`).join('')}
+    ${customs.map(({p, r}) => `<div class="msg">${avatar(p)}<div><b>${esc(p.name)}</b> 還想吃：${esc(r.custom)}</div></div>`).join('')}
+    ${!wl.length && !customs.length ? '<div class="hint" style="font-size:24px">還沒有人點菜</div>' : ''}</div>`;
+
+  const tl = Object.entries(takeTally);
+  h += `<div class="card takesec"><div class="thanks">謝謝爺爺奶奶<br>填滿冰箱 ❤️</div>
+    <h2 style="font-size:32px;color:var(--orange)">🥡 要帶走的</h2>
+    ${tl.map(([d, t]) => `<div class="tally"><div>${esc(d)}<span>${t.who.map(esc).join('、')}</span></div><b>${t.n} 份</b></div>`).join('')
+      || '<div class="hint" style="font-size:24px">還沒有人要帶走</div>'}</div>`;
+
+  if (notes.length) h += `<div class="card"><h2 style="font-size:32px">💬 孫子說</h2>
+    ${notes.map(({p, r}) => `<div class="msg">${avatar(p)}<div><b>${esc(p.name)}</b>：${esc(r.note)}</div></div>`).join('')}</div>`;
+
+  h += `<button class="big plain" onclick="refresh().then(()=>toast('已更新'))">🔄 重新看一次</button>
+        <button class="big plain" onclick="openCreate()">叫孫子回來吃飯</button></div>`;
+  $('#app').innerHTML = h;
+}
+
+/* ---------- 第一次設定：姓名＋大頭貼 ---------- */
+let setupData = null;
+function openSetup(){ const m = me() || {}; setupData = { name:m.name||'', avatar:m.avatar||'' }; mode = 'setup'; render(); }
+function renderSetup(){
+  if (!setupData) setupData = { name:'', avatar:'' };
+  const d = setupData, first = !meId;
+  $('#app').innerHTML = `
+    <h1>${first ? '我們回來了 🏠' : '修改我的資料'}</h1>
+    ${first ? '<div class="hint" style="text-align:center">第一次使用，先讓大家認識你</div>' : ''}
+    <div class="card">
+      <label class="t" style="margin-top:0">1. 你的名字</label>
+      <input type="text" id="nm" value="${esc(d.name)}" placeholder="例如：小明" oninput="setupData.name=this.value">
+      <label class="t">2. 大頭貼</label>
+      <div class="pick">
+        ${d.avatar ? `<img class="av" src="${esc(d.avatar)}" alt="">` : `<span class="av">📷</span>`}
+        <button class="big plain" style="margin:0" onclick="$('#file').click()">${d.avatar ? '換一張照片' : '上傳照片'}</button>
+      </div>
+    </div>
+    <button class="big go" onclick="saveSetup()">完成</button>
+    ${first ? '' : `<button class="big no" onclick="mode=null;render()">取消</button>`}`;
+}
+$('#file').addEventListener('change', e => {
+  const f = e.target.files[0]; if (!f) return;
+  const img = new Image(); const url = URL.createObjectURL(f);
+  img.onload = () => {                       // 縮成 200×200 正方形，檔案很小
+    const s = 200, c = document.createElement('canvas'); c.width = c.height = s;
+    const k = Math.min(img.width, img.height);
+    c.getContext('2d').drawImage(img, (img.width-k)/2, (img.height-k)/2, k, k, 0, 0, s, s);
+    setupData.avatar = c.toDataURL('image/jpeg', 0.75);
+    URL.revokeObjectURL(url); e.target.value = ''; renderSetup();
+  };
+  img.src = url;
+});
+async function saveSetup(){
+  const d = setupData;
+  if (!d.name.trim()) return toast('請寫上名字');
+  toast('儲存中…');
+  const res = await call('saveMember', { id: meId, name: d.name.trim(), role: 'kid', avatar: d.avatar });
+  meId = res.id; try { localStorage.setItem('family-meal-me', meId) } catch(e){}
+  mode = null; setupData = null; await refresh(); toast('好了！');
+}
+
+/* ---------- 回覆：每次點選就自動送出 ---------- */
+function pickMeal(id){ flush(); curMeal = id; draft = null; render(); scrollTo(0,0); }
+function setComing(v){ draft.coming = v; render(); save(true); }
+function toggleWant(d){ const w = draft.wants; const i = w.indexOf(d); i>=0 ? w.splice(i,1) : w.push(d);
+  if (!draft.coming) draft.coming = 'yes'; render(); save(); }
+function stepTake(d, n){ const q = Math.max(0, (draft.takeout[d]||0) + n); if (q) draft.takeout[d] = q; else delete draft.takeout[d]; render(); save(); }
+function edit(k, v){ draft[k] = v; save(); }
+function save(now){ clearTimeout(pending); pending = setTimeout(flush, now ? 0 : 900); }
+async function flush(){
+  if (!pending || !draft) return; clearTimeout(pending); pending = null;
+  const d = { ...draft, memberId: meId };
+  try {
+    await call('reply', d);
+    const i = S.replies.findIndex(r => r.mealId===d.mealId && r.memberId===meId);
+    const row = { ...d, wants: JSON.stringify(d.wants), takeout: JSON.stringify(d.takeout) };
+    i >= 0 ? S.replies[i] = row : S.replies.push(row);
+    toast('已送出 ✓');
+    if (document.activeElement.tagName !== 'INPUT' && document.activeElement.tagName !== 'TEXTAREA') render();
+  } catch(e){ toast('沒送出去，再按一次'); }
+}
+
+/* ---------- 發起聚餐 ---------- */
+let createData = null;
+function nextSat(){ const d = new Date(); d.setDate(d.getDate() + ((6 - d.getDay() + 7) % 7 || 7)); return todayStr(d); }
+function openCreate(){ createData = { date: nextSat(), meal: '晚餐', note: '' }; drawCreate(); $('#mask').classList.add('show'); }
+function drawCreate(){
+  const c = createData;
+  $('#sheet').innerHTML = `<h2>發起聚餐</h2>
+    <label class="t">哪一天</label><input type="date" value="${c.date}" min="${todayStr()}" onchange="createData.date=this.value">
+    <label class="t">哪一餐</label>
+    <div class="seg"><button class="${c.meal==='午餐'?'on':''}" onclick="createData.meal='午餐';drawCreate()">午餐</button>
+      <button class="${c.meal==='晚餐'?'on':''}" onclick="createData.meal='晚餐';drawCreate()">晚餐</button></div>
+    <label class="t">想說的話（可以不寫）</label>
+    <input type="text" value="${esc(c.note)}" placeholder="例如：奶奶生日，大家早點到" oninput="createData.note=this.value">
+    <button class="big go" onclick="doCreate()">發起</button>
+    <button class="big no" onclick="closeMask()">取消</button>`;
+}
+async function doCreate(){
+  if (!createData.date) return toast('請選日期');
+  const res = await call('createMeal', { ...createData, createdBy: PAGE === 'elder' ? 'elder' : meId });
+  closeMask(); curMeal = res.id; draft = null; await refresh(); toast('已發起！'); scrollTo(0,0);
+}
+async function delMeal(){
+  const m = mealOf(); if (!m) return;
+  if (!confirm('確定要取消 ' + shortWhen(m) + ' 這場聚餐嗎？')) return;
+  await call('deleteMeal', { id: m.id }); curMeal = null; draft = null; await refresh(); toast('已取消');
+}
+
+/* ---------- 編輯菜單 ---------- */
+function openMenu(){ drawMenu(); $('#mask').classList.add('show'); }
+function menuBlock(title, list, type, ph){
+  return `<h2 style="margin-top:18px">${title}</h2>
+    ${list.map(d => `<div class="menuitem"><span>${esc(d)}</span><button onclick="rmDish('${esc(d)}','${type}')">刪除</button></div>`).join('')}
+    <div style="display:flex;gap:10px;margin-top:12px"><input type="text" id="new-${type}" placeholder="${ph}">
+    <button class="step" style="flex:none;width:72px;height:auto;border-radius:14px;font-size:24px" onclick="addDish('${type}')">加入</button></div>`;
+}
+function drawMenu(){
+  $('#sheet').innerHTML = `<h2>編輯菜單</h2><div class="hint">爺爺奶奶的拿手菜都放進來</div>
+    ${menuBlock('🍲 孫子想吃', S.menu, 'want', '例如：麻油雞')}
+    ${menuBlock('🥡 外帶區', S.takeMenu, 'take', '例如：蘿蔔糕')}
+    <button class="big no" style="margin-top:22px" onclick="closeMask()">完成</button>`;
+}
+async function addDish(type){ const v = $('#new-'+type).value.trim(); if (!v) return;
+  await call('addDish', { name: v, type }); await refresh(); drawMenu(); toast('已加入'); }
+async function rmDish(d, type){ await call('removeDish', { name: d, type }); await refresh(); drawMenu(); }
+function closeMask(){ $('#mask').classList.remove('show'); }
+$('#mask').addEventListener('click', e => { if (e.target.id === 'mask') closeMask(); });
+
+/* ---------- 啟動與自動更新 ---------- */
+refresh();
+setInterval(() => {
+  const a = document.activeElement;
+  if ((PAGE === 'kid' && mode === 'setup') || pending || $('#mask').classList.contains('show') || (a && /INPUT|TEXTAREA/.test(a.tagName))) return;
+  refresh();
+}, 20000);

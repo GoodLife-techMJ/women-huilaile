@@ -1,0 +1,157 @@
+/**
+ * 我們回來了 — 家庭點餐系統（Google Apps Script 後端）
+ *
+ * 這支程式只負責「存取資料」，網頁放在 GitHub Pages。
+ * 安裝：
+ * 1. 開一個新的 Google 試算表 → 擴充功能 → Apps Script
+ * 2. 把這個檔案的內容貼到 Code.gs（取代原本的內容）
+ * 3. 部署 → 新增部署作業 → 類型選「網頁應用程式」
+ *    執行身分：我　／　誰可以存取：所有人
+ * 4. 複製網址（結尾是 /exec），貼到網站的 config.js
+ */
+
+const SHEETS = {
+  Members: ['id', 'name', 'role', 'avatar', 'created'],
+  Meals:   ['id', 'date', 'meal', 'note', 'createdBy', 'created'],
+  Replies: ['mealId', 'memberId', 'coming', 'wants', 'custom', 'takeout', 'note', 'updated'],
+  Menu:    ['name', 'type']   // type: want = 孫子想吃, take = 外帶區
+};
+const DEFAULT_WANT = ['茭白筍炒絞肉', '毛豆炒絞肉', '苦瓜鑲肉', '辣牛肉', '蘿蔔滷牛肉', '蒜苗炒香腸或臘肉', '馬鈴薯炒蕃茄', '蕃茄豆腐', '爺爺牌滷蛋'];
+const DEFAULT_TAKE = ['高麗菜水餃', '韭菜水餃', '豆乾', '酸菜（煮酸菜麵版）', '酸菜（辣）', '辣牛肉'];
+
+function doGet() {
+  return json_({ ok: true, msg: '我們回來了 API 運作中' });
+}
+
+function doPost(e) {
+  try {
+    const body = JSON.parse(e.postData.contents);
+    return json_(run_(body.action, body.payload));
+  } catch (err) {
+    return json_({ error: String(err && err.message || err) });
+  }
+}
+
+function json_(o) {
+  return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON);
+}
+
+function sh_(name) {
+  const ss = SpreadsheetApp.getActive();
+  let s = ss.getSheetByName(name);
+  if (!s) {
+    s = ss.insertSheet(name);
+    s.appendRow(SHEETS[name]);
+    s.getRange('A:Z').setNumberFormat('@');           // 全部存成文字，避免日期被自動轉換
+    if (name === 'Menu') {
+      DEFAULT_WANT.forEach(d => s.appendRow([d, 'want']));
+      DEFAULT_TAKE.forEach(d => s.appendRow([d, 'take']));
+    }
+  }
+  return s;
+}
+
+function rows_(name) {
+  const v = sh_(name).getDataRange().getValues();
+  const h = v.shift();
+  return v.map(r => {
+    const o = {};
+    h.forEach((k, i) => {
+      let x = r[i];
+      if (x instanceof Date) x = Utilities.formatDate(x, 'Asia/Taipei', 'yyyy-MM-dd');
+      o[k] = String(x);
+    });
+    return o;
+  });
+}
+
+function findRow_(name, test) {
+  const s = sh_(name);
+  const v = s.getDataRange().getValues();
+  const h = v[0];
+  for (let i = 1; i < v.length; i++) {
+    const o = {};
+    h.forEach((k, j) => o[k] = String(v[i][j]));
+    if (test(o)) return { sheet: s, row: i + 1, header: h };
+  }
+  return { sheet: s, row: 0, header: h };
+}
+
+function writeRow_(name, obj, test) {
+  const f = findRow_(name, test);
+  const vals = f.header.map(k => obj[k] === undefined ? '' : String(obj[k]));
+  if (f.row) f.sheet.getRange(f.row, 1, 1, vals.length).setValues([vals]);
+  else f.sheet.appendRow(vals);
+}
+
+function today_() { return Utilities.formatDate(new Date(), 'Asia/Taipei', 'yyyy-MM-dd'); }
+function newId_() { return Utilities.getUuid().slice(0, 8); }
+
+const H = {
+  state() {
+    const t = today_();
+    const meals = rows_('Meals').filter(m => m.date >= t).sort((a, b) => (a.date + a.meal).localeCompare(b.date + b.meal));
+    const ids = meals.map(m => m.id);
+    return {
+      members: rows_('Members'),
+      menu: rows_('Menu').filter(r => r.name && r.type !== 'take').map(r => r.name),
+      takeMenu: rows_('Menu').filter(r => r.name && r.type === 'take').map(r => r.name),
+      meals,
+      replies: rows_('Replies').filter(r => ids.indexOf(r.mealId) >= 0)
+    };
+  },
+  saveMember(p) {
+    const id = p.id || newId_();
+    const old = rows_('Members').find(m => m.id === id) || {};
+    writeRow_('Members', {
+      id, name: p.name, role: p.role,
+      avatar: p.avatar || old.avatar || '',
+      created: old.created || new Date().toISOString()
+    }, o => o.id === id);
+    return { id };
+  },
+  createMeal(p) {
+    const dup = rows_('Meals').find(m => m.date === p.date && m.meal === p.meal);
+    if (dup) return { id: dup.id };
+    const id = newId_();
+    writeRow_('Meals', { id, date: p.date, meal: p.meal, note: p.note || '', createdBy: p.createdBy, created: new Date().toISOString() }, () => false);
+    return { id };
+  },
+  deleteMeal(p) {
+    const f = findRow_('Meals', o => o.id === p.id);
+    if (f.row) f.sheet.deleteRow(f.row);
+    return {};
+  },
+  reply(p) {
+    writeRow_('Replies', {
+      mealId: p.mealId, memberId: p.memberId, coming: p.coming || '',
+      wants: JSON.stringify(p.wants || []), custom: p.custom || '',
+      takeout: JSON.stringify(p.takeout || {}), note: p.note || '',
+      updated: new Date().toISOString()
+    }, o => o.mealId === p.mealId && o.memberId === p.memberId);
+    return {};
+  },
+  addDish(p) {
+    const n = String(p.name || '').trim(), t = p.type === 'take' ? 'take' : 'want';
+    if (n && rows_('Menu').every(r => !(r.name === n && r.type === t))) sh_('Menu').appendRow([n, t]);
+    return {};
+  },
+  removeDish(p) {
+    const t = p.type === 'take' ? 'take' : 'want';
+    const f = findRow_('Menu', o => o.name === p.name && (o.type === 'take' ? 'take' : 'want') === t);
+    if (f.row) f.sheet.deleteRow(f.row);
+    return {};
+  }
+};
+
+function run_(action, payload) {
+  if (!H[action]) throw new Error('unknown action ' + action);
+  if (action === 'state') return H.state();
+  const lock = LockService.getScriptLock();
+  lock.waitLock(15000);
+  try {
+    return H[action](payload || {});
+  } finally {
+    lock.releaseLock();
+  }
+}
