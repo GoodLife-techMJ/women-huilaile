@@ -1,0 +1,16 @@
+{
+  "name": "我們回來了（爺爺奶奶）",
+  "short_name": "我們回來了",
+  "id": "./grandparents.html",
+  "start_url": "./grandparents.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f4f6f2",
+  "theme_color": "#3c7a3b",
+  "lang": "zh-Hant",
+  "icons": [
+    { "src": "app-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "app-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "app-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

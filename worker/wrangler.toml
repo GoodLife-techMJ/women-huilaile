@@ -1,0 +1,6 @@
+name = "women-huilaile-push"
+main = "index.js"
+compatibility_date = "2025-12-01"
+
+[triggers]
+crons = ["0 12 * * *", "0 1 * * *", "0 7 * * *"]

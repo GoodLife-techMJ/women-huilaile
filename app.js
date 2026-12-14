@@ -129,7 +129,7 @@ function renderKid(){
   if (!meal) {
     h += `<div class="card" style="text-align:center"><h2>現在還沒有聚餐</h2>
       <div class="hint">發起一場，讓大家一起回家吃飯！</div>
-      <button class="big go" onclick="openCreate()">＋ 發起聚餐</button></div>`;
+      <button class="big go" onclick="openCreate()">＋ 發起聚餐</button></div>` + pushCard();
     $('#app').innerHTML = h; return;
   }
   const r = draft && draft.mealId === meal.id ? draft : (draft = { mealId: meal.id, ...replyOf(meal.id, meId) });
@@ -143,6 +143,7 @@ function renderKid(){
     <button class="big no ${r.coming==='no'?'on':''}" onclick="setComing('no')">${r.coming==='no'?'<span class="chk"></span>':''}這次不回去</button>
   </div>`;
 
+  h += pushCard();
   h += `<div class="card"><div class="count">會回家吃飯 <b>${yes.length}</b> 人</div>
     <div class="people">${yes.map(p=>`<div class="person">${avatar(p)}${esc(p.name)}</div>`).join('') || '<div class="hint">還沒有人回覆，當第一個！</div>'}</div>
     ${wait.length ? `<div class="hint" style="margin-top:10px">還沒回覆：${wait.map(p=>esc(p.name)).join('、')}</div>` : ''}</div>`;
@@ -178,6 +179,7 @@ function renderKid(){
 function renderElder(){
   const meal = mealOf();
   let h = `<div class="gp"><div class="elder-title">${ic('home')}我們回來了</div>`;
+  h += pushCard();
   if (!meal) {
     h += `<div class="card" style="text-align:center"><h2 style="font-size:32px">這幾天還沒有人約</h2>
       <button class="big go" onclick="openCreate()">叫孫子回來吃飯</button></div>
@@ -335,8 +337,95 @@ async function rmDish(d, type){ await call('removeDish', { name: d, type }); awa
 function closeMask(){ $('#mask').classList.remove('show'); }
 $('#mask').addEventListener('click', e => { if (e.target.id === 'mask') closeMask(); });
 
+
+/* ================= 手機通知 ================= */
+const UA = navigator.userAgent;
+const IS_IOS = /iPhone|iPad|iPod/.test(UA) || (/Macintosh/.test(UA) && navigator.maxTouchPoints > 1);
+const IN_APP = /Line\/|FBAN|FBAV|Instagram|MicroMessenger/i.test(UA);
+const STANDALONE = (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true;
+const PUSH_OK = 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+let pushState = 'checking', pushSub = null;
+const SHARE_SVG = '<svg class="share" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M7.5 7.5 12 3l4.5 4.5M5 11v8.5A1.5 1.5 0 0 0 6.5 21h11a1.5 1.5 0 0 0 1.5-1.5V11" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+
+function b64uToBytes(s){ s = s.replace(/-/g,'+').replace(/_/g,'/'); while (s.length % 4) s += '='; return Uint8Array.from(atob(s), c => c.charCodeAt(0)); }
+function pushDismissed(){ try { return Number(localStorage.getItem('push-later') || 0) > Date.now(); } catch(e){ return false; } }
+
+async function initPush(){
+  if (IN_APP) { pushState = 'inapp'; return render(); }
+  if (!PUSH_OK || !window.VAPID_PUBLIC) { pushState = (IS_IOS && !STANDALONE) ? 'ios-home' : 'unsupported'; return render(); }
+  let reg;
+  try { reg = await navigator.serviceWorker.register('sw.js'); } catch(e) { pushState = 'unsupported'; return render(); }
+  try { pushSub = await reg.pushManager.getSubscription(); } catch(e) { pushSub = null; }
+  if (pushSub && Notification.permission === 'granted') {
+    pushState = 'on';
+    syncSub();                                     // 名字或身分換了也會更新
+  } else pushState = Notification.permission === 'denied' ? 'denied' : 'default';
+  render();
+}
+function subPayload(){
+  const j = pushSub.toJSON();
+  return { endpoint: j.endpoint, p256dh: j.keys.p256dh, auth: j.keys.auth,
+           role: PAGE === 'elder' ? 'elder' : 'kid', memberId: PAGE === 'elder' ? '' : (meId || '') };
+}
+function syncSub(){
+  if (!pushSub) return;
+  const p = subPayload(), key = p.endpoint + '|' + p.role + '|' + p.memberId;
+  try { if (localStorage.getItem('push-synced') === key) return; } catch(e){}
+  call('subscribe', p).then(() => { try { localStorage.setItem('push-synced', key) } catch(e){} }).catch(()=>{});
+}
+async function enablePush(){
+  try {
+    const perm = await Notification.requestPermission();      // 一定要在按下按鈕時才問
+    if (perm !== 'granted') { pushState = perm === 'denied' ? 'denied' : 'default'; return render(); }
+    const reg = await navigator.serviceWorker.ready;
+    pushSub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64uToBytes(window.VAPID_PUBLIC) });
+    try { localStorage.removeItem('push-synced') } catch(e){}
+    await call('subscribe', subPayload());
+    try { localStorage.setItem('push-synced', subPayload().endpoint + '|' + subPayload().role + '|' + subPayload().memberId) } catch(e){}
+    pushState = 'on'; render(); toast('通知已開啟');
+    call('testPush', { endpoint: pushSub.endpoint }).catch(()=>{});
+  } catch(e) { toast('沒有開成功，再按一次'); }
+}
+async function testPush(){
+  if (!pushSub) return;
+  try { await call('testPush', { endpoint: pushSub.endpoint }); toast('已送出，幾秒內會收到'); } catch(e){ toast('沒送出去，再按一次'); }
+}
+function pushLater(){ try { localStorage.setItem('push-later', String(Date.now() + 7 * 864e5)) } catch(e){} render(); }
+function copyLink(){
+  const u = location.href.split('?')[0];
+  (navigator.clipboard ? navigator.clipboard.writeText(u) : Promise.reject()).then(() => toast('網址已複製'), () => prompt('長按複製這個網址', u));
+}
+function pushCard(){
+  const who = PAGE === 'elder' ? '孫子們要回來吃飯' : '有人約回家吃飯';
+  if (pushState === 'on') return `<div class="push-on">手機通知已開啟<button onclick="testPush()">傳一則測試通知</button></div>`;
+  if (pushState === 'checking' || pushState === 'unsupported' || pushDismissed()) return '';
+  let inner = '';
+  if (pushState === 'default') inner = `
+    <p>${who}、或聚餐前一天，手機會跳出提醒。</p>
+    <button class="big go" onclick="enablePush()">開啟通知</button>`;
+  else if (pushState === 'ios-home') inner = `
+    <p>iPhone 要先把網站加到主畫面，才能收到通知。只要做一次：</p>
+    <ol class="steps">
+      <li>點畫面下方的分享按鈕 ${SHARE_SVG}</li>
+      <li>往下滑，點「加入主畫面」</li>
+      <li>點右上角的「加入」</li>
+      <li>回到主畫面，點「我們回來了」圖示打開，再按「開啟通知」</li>
+    </ol>
+    <p class="hint">要用 Safari 打開這個網址才看得到分享按鈕。</p>`;
+  else if (pushState === 'inapp') inner = `
+    <p>在 LINE 裡打開的網頁收不到通知。請改用 ${IS_IOS ? 'Safari' : 'Chrome'} 打開這個網址。</p>
+    <button class="big plain" onclick="copyLink()">複製網址</button>
+    <p class="hint">${IS_IOS ? '或點右下角的「⋯」，選「用 Safari 開啟」。' : '或點右上角的「⋮」，選「用預設瀏覽器開啟」。'}</p>`;
+  else if (pushState === 'denied') inner = `
+    <p>這支手機把通知關掉了。</p>
+    <p class="hint">${IS_IOS ? '請到「設定 → 通知 → 我們回來了」，打開「允許通知」。' : '請點網址列左邊的圖示 → 權限 → 通知 → 允許。'}</p>`;
+  return `<div class="card push-card"><h2>${ic('announce')}手機通知</h2>${inner}
+    <button class="later" onclick="pushLater()">以後再說</button></div>`;
+}
+
 /* ---------- 啟動與自動更新 ---------- */
 refresh();
+initPush();
 setInterval(() => {
   const a = document.activeElement;
   if ((PAGE === 'kid' && mode === 'setup') || pending || $('#mask').classList.contains('show') || (a && /INPUT|TEXTAREA/.test(a.tagName))) return;

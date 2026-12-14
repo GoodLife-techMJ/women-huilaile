@@ -17,8 +17,22 @@ const SHEETS = {
   Members: ['id', 'name', 'role', 'avatar', 'created'],
   Meals:   ['id', 'date', 'meal', 'note', 'createdBy', 'created'],
   Replies: ['mealId', 'memberId', 'coming', 'wants', 'custom', 'takeout', 'note', 'updated'],
-  Menu:    ['name', 'type']   // type: want = 孫子想吃, take = 外帶區
+  Menu:    ['name', 'type'],  // type: want = 孫子想吃, take = 外帶區
+  Subs:    ['endpoint', 'p256dh', 'auth', 'role', 'memberId', 'created']   // 手機通知的訂閱
 };
+// 通知服務用的設定放在「專案設定 → 指令碼屬性」，不寫在程式裡：
+//   SECRET      和 Cloudflare Worker 共用的密碼
+//   WORKER_URL  Cloudflare Worker 的網址（例如 https://women-huilaile-push.xxx.workers.dev）
+function prop_(k) { return PropertiesService.getScriptProperties().getProperty(k) || ''; }
+function checkSecret_(p) { const s = prop_('SECRET'); if (!s || p.secret !== s) throw new Error('forbidden'); }
+function notify_(kind, mealId, endpoint) {
+  const url = prop_('WORKER_URL'), secret = prop_('SECRET');
+  if (!url || !secret) return;
+  try {
+    UrlFetchApp.fetch(url.replace(/\/$/, '') + '/notify', { method: 'post', contentType: 'application/json',
+      payload: JSON.stringify({ secret, kind, mealId, endpoint }), muteHttpExceptions: true });
+  } catch (e) {}
+}
 const DEFAULT_WANT = ['茭白筍炒絞肉', '毛豆炒絞肉', '苦瓜鑲肉', '辣牛肉', '蘿蔔滷牛肉', '蒜苗炒香腸或臘肉', '馬鈴薯炒蕃茄', '蕃茄豆腐', '爺爺牌滷蛋'];
 const DEFAULT_TAKE = ['高麗菜水餃', '韭菜水餃', '豆乾', '酸菜（煮酸菜麵版）', '酸菜（辣）', '辣牛肉'];
 
@@ -118,6 +132,7 @@ const H = {
     if (dup) return { id: dup.id };
     const id = newId_();
     writeRow_('Meals', { id, date: p.date, meal: p.meal, note: p.note || '', createdBy: p.createdBy, created: new Date().toISOString() }, () => false);
+    notify_('new', id);
     return { id };
   },
   deleteMeal(p) {
@@ -139,6 +154,28 @@ const H = {
     if (n && rows_('Menu').every(r => !(r.name === n && r.type === t))) sh_('Menu').appendRow([n, t]);
     return {};
   },
+  subscribe(p) {
+    const e = String(p.endpoint || '');
+    if (!/^https:\/\//.test(e)) throw new Error('bad endpoint');
+    writeRow_('Subs', { endpoint: e, p256dh: p.p256dh, auth: p.auth, role: p.role === 'elder' ? 'elder' : 'kid',
+      memberId: p.memberId || '', created: new Date().toISOString() }, o => o.endpoint === e);
+    return { ok: true };
+  },
+  unsubscribe(p) {
+    let list = [];
+    if (p.endpoints) { checkSecret_(p); list = p.endpoints; }    // 通知服務清掉失效的裝置
+    else if (p.endpoint) list = [p.endpoint];                    // 手機自己取消
+    list.forEach(e => { const f = findRow_('Subs', o => o.endpoint === e); if (f.row) f.sheet.deleteRow(f.row); });
+    return { ok: true };
+  },
+  testPush(p) {
+    if (p.endpoint) notify_('test', '', String(p.endpoint));
+    return { ok: true };
+  },
+  pushData(p) {
+    checkSecret_(p);
+    return { state: H.state(), subs: rows_('Subs') };
+  },
   removeDish(p) {
     const t = p.type === 'take' ? 'take' : 'want';
     const f = findRow_('Menu', o => o.name === p.name && (o.type === 'take' ? 'take' : 'want') === t);
@@ -150,6 +187,7 @@ const H = {
 function run_(action, payload) {
   if (!H[action]) throw new Error('unknown action ' + action);
   if (action === 'state') return H.state();
+  if (action === 'pushData') return H.pushData(payload || {});
   const lock = LockService.getScriptLock();
   lock.waitLock(15000);
   try {

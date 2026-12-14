@@ -128,3 +128,13 @@ h1{display:flex;justify-content:center;align-items:center}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 
 .when .wd,.when .wm{display:inline-block;white-space:nowrap}
+
+/* 手機通知 */
+.push-card p{margin:0 0 10px;font-size:24px}
+.push-card .hint{font-size:var(--fs-s)}
+.push-card .steps{margin:6px 0 12px;padding-left:1.4em;font-size:24px;line-height:1.6}
+.push-card .steps li{margin:8px 0}
+.push-card .share{width:1.2em;height:1.2em;vertical-align:-.25em;color:#1d72e8}
+.push-card .later{background:none;color:var(--sub);font-size:var(--fs-s);padding:8px 4px;text-decoration:underline}
+.push-on{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;color:var(--sub);font-size:var(--fs-s);padding:6px 4px;margin:10px 0}
+.push-on button{background:var(--card);border:2px solid var(--line);border-radius:999px;padding:8px 14px;font-size:var(--fs-s);color:var(--accent)}
