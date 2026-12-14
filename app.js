@@ -28,9 +28,11 @@ const Mock = (() => {
       d.meals = d.meals.filter(m => m.date >= t).sort((a,b)=>(a.date+a.meal).localeCompare(b.date+b.meal));
       return JSON.parse(JSON.stringify(d)); },
     saveMember(p){ const d = load(); const i = p.id || id(); const o = d.members.find(m=>m.id===i);
-      if (o) Object.assign(o, {name:p.name, role:p.role, avatar:p.avatar||o.avatar});
-      else d.members.push({id:i, name:p.name, role:p.role, avatar:p.avatar||''});
+      if (p.phone && d.members.some(m => m.id !== i && m.phone === p.phone)) throw new Error('phone taken');
+      if (o) Object.assign(o, {name:p.name, role:p.role, avatar:p.avatar||o.avatar, phone:p.phone||o.phone||''});
+      else d.members.push({id:i, name:p.name, role:p.role, avatar:p.avatar||'', phone:p.phone||''});
       save(d); return {id:i}; },
+    findByPhone(p){ const m = load().members.find(x => x.phone && x.phone === p.phone); return m ? { member: {id:m.id,name:m.name,role:m.role,avatar:m.avatar} } : {}; },
     createMeal(p){ const d = load(); const dup = d.meals.find(m=>m.date===p.date&&m.meal===p.meal);
       if (dup) return {id:dup.id}; const i = id(); d.meals.push({id:i, ...p}); save(d); return {id:i}; },
     deleteMeal(p){ const d = load(); d.meals = d.meals.filter(m=>m.id!==p.id); save(d); return {}; },
@@ -225,14 +227,40 @@ function renderElder(){
   $('#app').innerHTML = h;
 }
 
-/* ---------- 第一次設定：姓名＋大頭貼 ---------- */
+/* ---------- 第一次設定：手機號碼 → 找回資料，或填名字＋大頭貼 ---------- */
 let setupData = null;
-function openSetup(){ const m = me() || {}; setupData = { name:m.name||'', avatar:m.avatar||'' }; mode = 'setup'; render(); }
+const savedPhone = () => { try { return localStorage.getItem('family-meal-phone') || '' } catch(e){ return '' } };
+const phoneDigits = x => { let d = String(x || '').replace(/\D/g, ''); if (d.indexOf('886') === 0 && d.length === 12) d = '0' + d.slice(3); return d; };
+function openSetup(){ const m = me() || {}; setupData = { step:'form', name:m.name||'', avatar:m.avatar||'', phone: savedPhone() }; mode = 'setup'; render(); }
 function renderSetup(){
-  if (!setupData) setupData = { name:'', avatar:'' };
+  if (!setupData) setupData = { step:'phone', name:'', avatar:'', phone:'' };
   const d = setupData, first = !meId;
-  $('#app').innerHTML = `
-    <h1>${first ? `${ic('home')}我們回來了` : '修改我的資料'}</h1>
+  const head = `<h1>${first ? `${ic('home')}我們回來了` : '修改我的資料'}</h1>`;
+  if (d.step === 'phone') {
+    $('#app').innerHTML = head + `
+      <div class="hint" style="text-align:center">先輸入你的手機號碼，換手機也找得回自己的資料</div>
+      <div class="card">
+        <label class="t" style="margin-top:0">你的手機號碼</label>
+        <input type="tel" id="ph" inputmode="numeric" autocomplete="tel" value="${esc(d.phone)}" placeholder="例如：0912345678" oninput="setupData.phone=this.value">
+        <div class="hint" style="margin-top:8px">只用來找回你的資料，家人看不到你的號碼。</div>
+      </div>
+      <button class="big go" onclick="lookupPhone()">下一步</button>
+      <button class="later" onclick="setupData.step='form';setupData.phone='';renderSetup()">沒有手機號碼，直接登記</button>`;
+    return;
+  }
+  if (d.step === 'found') {
+    const f = d.found;
+    $('#app').innerHTML = head + `
+      <div class="card found">
+        <div class="pick">${avatar(f, 'l')}</div>
+        <div class="when">歡迎回來，${esc(f.name)}！</div>
+        <div class="hint" style="text-align:center">這支號碼已經登記過，按「是我」就會用原本的名字、大頭貼和回覆。</div>
+      </div>
+      <button class="big go" onclick="useFound()">是我</button>
+      <button class="big plain" onclick="setupData.step='phone';setupData.phone='';renderSetup()">不是我，換一個號碼</button>`;
+    return;
+  }
+  $('#app').innerHTML = head + `
     ${first ? '<div class="hint" style="text-align:center">第一次使用，先讓大家認識你</div>' : ''}
     <div class="card">
       <label class="t" style="margin-top:0">1. 你的名字</label>
@@ -243,9 +271,28 @@ function renderSetup(){
         <button class="big plain" style="margin:0" onclick="$('#file').click()">${d.avatar ? '換一張照片' : '上傳照片'}</button>
         ${cropSrc && d.avatar ? `<button class="big plain" style="margin:0" onclick="openCrop()">調整位置和大小</button>` : ''}
       </div>
+      ${first ? '' : `<label class="t">3. 手機號碼</label>
+      <input type="tel" inputmode="numeric" value="${esc(d.phone)}" placeholder="綁定後換手機也找得回來" oninput="setupData.phone=this.value">
+      <div class="hint" style="margin-top:8px">家人看不到你的號碼。</div>`}
     </div>
     <button class="big go" onclick="saveSetup()">完成</button>
-    ${first ? '' : `<button class="big no" onclick="mode=null;render()">取消</button>`}`;
+    ${first ? `<button class="later" onclick="setupData.step='phone';renderSetup()">回上一步</button>` : `<button class="big no" onclick="mode=null;render()">取消</button>`}`;
+}
+async function lookupPhone(){
+  const ph = phoneDigits(setupData.phone);
+  if (ph.length < 8) return toast('請輸入完整的手機號碼');
+  setupData.phone = ph; toast('查詢中…');
+  try {
+    const r = await call('findByPhone', { phone: ph });
+    if (r.member) { setupData.found = r.member; setupData.step = 'found'; }
+    else setupData.step = 'form';
+    renderSetup();
+  } catch(e) { toast('連線不穩，再按一次'); }
+}
+async function useFound(){
+  meId = setupData.found.id;
+  try { localStorage.setItem('family-meal-me', meId); localStorage.setItem('family-meal-phone', setupData.phone); localStorage.removeItem('push-synced'); } catch(e){}
+  mode = null; setupData = null; draft = null; await refresh(); syncSub(); toast(`歡迎回來！`);
 }
 /* ---------- 大頭貼裁切（像 IG：兩指縮放、拖曳移動，圓框內就是頭像） ---------- */
 let crop = null, cropSrc = null;
@@ -333,10 +380,21 @@ function cropDone(){
 async function saveSetup(){
   const d = setupData;
   if (!d.name.trim()) return toast('請寫上名字');
+  const ph = phoneDigits(d.phone);
+  if (d.phone && ph.length < 8) return toast('手機號碼好像不完整');
   toast('儲存中…');
-  const res = await call('saveMember', { id: meId, name: d.name.trim(), role: 'kid', avatar: d.avatar });
-  meId = res.id; try { localStorage.setItem('family-meal-me', meId) } catch(e){}
-  mode = null; setupData = null; await refresh(); toast('好了！');
+  const body = { id: meId, name: d.name.trim(), role: 'kid', avatar: d.avatar };
+  if (ph) body.phone = ph;
+  let res;
+  try { res = await call('saveMember', body); }
+  catch(e) {
+    if (/phone taken/.test(e.message)) return toast('這支號碼已經有人登記了');
+    if (/bad phone/.test(e.message)) return toast('手機號碼好像不對');
+    return toast('沒存成功，再按一次');
+  }
+  meId = res.id;
+  try { localStorage.setItem('family-meal-me', meId); if (ph) localStorage.setItem('family-meal-phone', ph); } catch(e){}
+  mode = null; setupData = null; await refresh(); syncSub(); toast('好了！');
 }
 
 /* ---------- 回覆：每次點選就自動送出 ---------- */

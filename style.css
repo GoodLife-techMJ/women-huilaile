@@ -145,3 +145,7 @@ h1{display:flex;justify-content:center;align-items:center}
 .zoom-row{display:flex;align-items:center;gap:12px;margin:6px 0 4px}
 .zoom-row input[type=range]{flex:1;height:44px;accent-color:var(--accent)}
 .pick .big{width:100%}
+
+.found .pick .av{width:120px;height:120px}
+.found .when{text-align:center;font-size:30px}
+.later{display:block;margin:6px auto;background:none;color:var(--sub);font-size:var(--fs-s);padding:10px;text-decoration:underline}

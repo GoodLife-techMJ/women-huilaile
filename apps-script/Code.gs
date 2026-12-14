@@ -14,7 +14,7 @@
 const SHEET_ID = '17dJTnEpSz6gjT2s8Y34hFBIC53_CNpfxiYZXG6YqtMk';
 
 const SHEETS = {
-  Members: ['id', 'name', 'role', 'avatar', 'created'],
+  Members: ['id', 'name', 'role', 'avatar', 'created', 'phone'],   // phone 只用來找回自己的資料，不會傳給網站
   Meals:   ['id', 'date', 'meal', 'note', 'createdBy', 'created'],
   Replies: ['mealId', 'memberId', 'coming', 'wants', 'custom', 'takeout', 'note', 'updated'],
   Menu:    ['name', 'type'],  // type: want = 孫子想吃, take = 外帶區
@@ -77,9 +77,22 @@ function sh_(name) {
       DEFAULT_WANT.forEach(d => s.appendRow([d, 'want']));
       DEFAULT_TAKE.forEach(d => s.appendRow([d, 'take']));
     }
+  } else if (!sh_.checked[name]) {                     // 舊的工作表缺欄位時自動補上（例如新增的 phone）
+    const head = s.getRange(1, 1, 1, Math.max(1, s.getLastColumn())).getValues()[0].map(String);
+    const missing = SHEETS[name].filter(k => head.indexOf(k) < 0);
+    if (missing.length) s.getRange(1, head.length + 1, 1, missing.length).setValues([missing]);
   }
+  sh_.checked[name] = true;
   return s;
 }
+
+sh_.checked = {};
+function phone_(x) {                                  // 只留數字；+886 9xx → 09xx
+  let d = String(x || '').replace(/\D/g, '');
+  if (d.indexOf('886') === 0 && d.length === 12) d = '0' + d.slice(3);
+  return d.length >= 8 && d.length <= 15 ? d : '';
+}
+function publicMember_(m) { return { id: m.id, name: m.name, role: m.role, avatar: m.avatar, created: m.created }; }
 
 function rows_(name) {
   const v = sh_(name).getDataRange().getValues();
@@ -123,7 +136,7 @@ const H = {
     const meals = rows_('Meals').filter(m => m.date >= t).sort((a, b) => (a.date + a.meal).localeCompare(b.date + b.meal));
     const ids = meals.map(m => m.id);
     return {
-      members: rows_('Members'),
+      members: rows_('Members').map(publicMember_),
       menu: rows_('Menu').filter(r => r.name && r.type !== 'take').map(r => r.name),
       takeMenu: rows_('Menu').filter(r => r.name && r.type === 'take').map(r => r.name),
       meals,
@@ -131,14 +144,25 @@ const H = {
     };
   },
   saveMember(p) {
+    const all = rows_('Members');
     const id = p.id || newId_();
-    const old = rows_('Members').find(m => m.id === id) || {};
+    const old = all.find(m => m.id === id) || {};
+    const phone = p.phone !== undefined ? phone_(p.phone) : (old.phone || '');
+    if (p.phone && !phone) throw new Error('bad phone');
+    if (phone && all.some(m => m.id !== id && m.phone === phone)) throw new Error('phone taken');
     writeRow_('Members', {
       id, name: p.name, role: p.role,
       avatar: p.avatar || old.avatar || '',
-      created: old.created || new Date().toISOString()
+      created: old.created || new Date().toISOString(),
+      phone
     }, o => o.id === id);
     return { id };
+  },
+  findByPhone(p) {
+    const phone = phone_(p.phone);
+    if (!phone) return {};
+    const m = rows_('Members').find(x => x.phone === phone);
+    return m ? { member: publicMember_(m) } : {};
   },
   createMeal(p) {
     const dup = rows_('Meals').find(m => m.date === p.date && m.meal === p.meal);
