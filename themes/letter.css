@@ -13,5 +13,5 @@ body{background:#fbfbf7 repeating-linear-gradient(transparent 0 46px,#d7def0 46p
 .go.on{background:#b42318;box-shadow:none}
 .dish small,.tally span{color:#b42318}
 .when{font-size:40px}
-input[type=text],textarea{background:#fff}
+input[type=text],input[type=tel],textarea{background:#fff}
 .step{color:#1d2b4f;border-color:#1d2b4f}

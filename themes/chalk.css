@@ -13,7 +13,7 @@ h1,h2,.when,.elder-title{color:#f5f3ea;font-size:34px}
 .when{font-size:40px}
 .wantsec h2{color:#f4d35e} .takesec h2{color:#f29e9e;--icon:#f29e9e}
 .thanks{font-size:34px;border:2px dashed #f29e9e}
-.dish,.no,input[type=text],textarea,.step,.top button,.tab,.msg,.seg button{background:rgba(255,255,255,.04)}
+.dish,.no,input[type=text],input[type=tel],textarea,.step,.top button,.tab,.msg,.seg button{background:rgba(255,255,255,.04)}
 .dish{border:2px solid rgba(245,243,234,.3)}
 .dish.on{color:#f4d35e}
 .no.on{background:#f5f3ea;color:#2b3a33}

@@ -34,7 +34,7 @@ button:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px soli
 .no.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
 .plain{background:var(--card);color:var(--accent);border-color:var(--accent);font-size:var(--fs-m);min-height:64px}
 .dim{opacity:.45}
-input[type=text],input[type=date],textarea{font:inherit;font-size:26px;width:100%;padding:14px 16px;
+input[type=text],input[type=tel],input[type=date],textarea{font:inherit;font-size:26px;width:100%;padding:14px 16px;
   border:3px solid var(--edge);border-radius:calc(var(--r) - 2px);background:var(--card);color:var(--ink)}
 input::placeholder,textarea::placeholder{color:var(--sub);opacity:.75}
 textarea{min-height:90px;resize:vertical}
