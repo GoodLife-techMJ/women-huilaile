@@ -81,6 +81,7 @@ function sh_(name) {
     const head = s.getRange(1, 1, 1, Math.max(1, s.getLastColumn())).getValues()[0].map(String);
     const missing = SHEETS[name].filter(k => head.indexOf(k) < 0);
     if (missing.length) s.getRange(1, head.length + 1, 1, missing.length).setValues([missing]);
+    if (missing.length) s.getRange('A:Z').setNumberFormat('@');
   }
   sh_.checked[name] = true;
   return s;
@@ -90,6 +91,7 @@ sh_.checked = {};
 function phone_(x) {                                  // 只留數字；+886 9xx → 09xx
   let d = String(x || '').replace(/\D/g, '');
   if (d.indexOf('886') === 0 && d.length === 12) d = '0' + d.slice(3);
+  if (d.length === 9 && d[0] === '9') d = '0' + d;   // 試算表把 09xx 當數字存、吃掉開頭的 0 時補回來
   return d.length >= 8 && d.length <= 15 ? d : '';
 }
 function publicMember_(m) { return { id: m.id, name: m.name, role: m.role, avatar: m.avatar, created: m.created }; }
@@ -147,9 +149,10 @@ const H = {
     const all = rows_('Members');
     const id = p.id || newId_();
     const old = all.find(m => m.id === id) || {};
-    const phone = p.phone !== undefined ? phone_(p.phone) : (old.phone || '');
+    const phone = p.phone !== undefined ? phone_(p.phone) : phone_(old.phone);
     if (p.phone && !phone) throw new Error('bad phone');
-    if (phone && all.some(m => m.id !== id && m.phone === phone)) throw new Error('phone taken');
+    if (phone && all.some(m => m.id !== id && phone_(m.phone) === phone)) throw new Error('phone taken');
+    sh_('Members').getRange('A:Z').setNumberFormat('@');   // 當文字存，電話開頭的 0 才不會被吃掉
     writeRow_('Members', {
       id, name: p.name, role: p.role,
       avatar: p.avatar || old.avatar || '',
@@ -161,7 +164,7 @@ const H = {
   findByPhone(p) {
     const phone = phone_(p.phone);
     if (!phone) return {};
-    const m = rows_('Members').find(x => x.phone === phone);
+    const m = rows_('Members').find(x => x.phone && phone_(x.phone) === phone);
     return m ? { member: publicMember_(m) } : {};
   },
   createMeal(p) {
