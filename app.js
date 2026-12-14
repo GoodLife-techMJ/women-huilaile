@@ -183,7 +183,8 @@ function renderKid(){
 
   h += `<button class="big plain" onclick="openCreate()">＋ 發起新的聚餐</button>
         <button class="big plain" onclick="openMenu()">${ic('pencil')}編輯菜單</button>
-        ${meal.createdBy===meId ? `<button class="big plain" style="color:var(--red);border-color:var(--red)" onclick="delMeal()">取消這場聚餐</button>`:''}`;
+        ${meal.createdBy===meId ? `<button class="big plain" style="color:var(--red);border-color:var(--red)" onclick="delMeal()">取消這場聚餐</button>`:''}
+        <button class="big plain homebtn" onclick="goHome()">${ic('home')}回首頁</button>`;
   $('#app').innerHTML = h; showCurTab();
 }
 
@@ -413,6 +414,7 @@ async function saveSetup(){
 
 /* ---------- 回覆：每次點選就自動送出 ---------- */
 function pickMeal(id){ flush(); curMeal = id; draft = null; render(); scrollTo(0,0); }
+function goHome(){ flush(); curMeal = null; draft = null; render(); scrollTo({ top: 0, behavior: 'smooth' }); }
 function showCurTab(){ const t = document.querySelector('.tab.on'); if (t) t.scrollIntoView({ inline:'center', block:'nearest' }); }
 function setComing(v){ draft.coming = v; render(); save(true); }
 function toggleWant(d){ const w = draft.wants; const i = w.indexOf(d); i>=0 ? w.splice(i,1) : w.push(d);
