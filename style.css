@@ -175,3 +175,26 @@ h1{display:flex;justify-content:center;align-items:center}
 .addrow input{flex:1;min-width:0}
 .addbtn{flex:none;padding:0 22px;border-radius:999px;border:0;font-size:var(--fs-s);font-weight:700;color:#fff;
   background:linear-gradient(180deg,#4c914a,#3c7a3b);box-shadow:inset 0 1px 0 rgba(255,255,255,.45),0 6px 14px rgba(60,122,59,.25)}
+
+/* 孫子首頁 */
+.home-head{margin:18px 2px 14px;text-align:center}
+.home-head .home-title{font-size:30px;margin:0 0 4px;text-align:left}
+.mealcard{display:block;width:100%;text-align:left;background:var(--card);border:var(--card-border,2px solid var(--line));
+  box-shadow:var(--card-shadow,none);border-radius:var(--r-card,20px);padding:18px 20px;margin:0 0 14px;color:inherit;font:inherit;cursor:pointer}
+.mealcard .when{text-align:left;font-size:30px;margin:0}
+.mc-top{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
+.mystate{display:inline-block;font-size:16px;font-weight:700;padding:5px 12px;border-radius:999px;white-space:nowrap;margin-bottom:8px}
+.mystate.st-yes{background:#3c7a3b;color:#fff}
+.mystate.st-no{background:rgba(31,42,28,.08);color:#5d6858}
+.mystate.st-wait{background:rgba(217,67,43,.12);color:#c0391f}
+.mc-note{margin-top:8px;font-size:var(--fs-s);color:var(--sub)}
+.mc-foot{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:14px;padding-top:12px;border-top:1px solid var(--line);flex-wrap:wrap}
+.mealcard .by{display:flex;align-items:center;gap:6px;font-size:17px;color:var(--sub)}
+.mc-yes{display:flex;align-items:center;font-size:17px;color:var(--sub)}
+.mc-yes .av.mini{margin-left:-6px;box-shadow:0 0 0 2px #fff}
+.mc-yes .av.mini:first-child{margin-left:0}
+.mc-yes b{margin:0 3px 0 8px;font-size:22px;color:#d9432b}
+.elder-mini{display:inline-flex;align-items:center;justify-content:center;background:#fff}
+.elder-mini .ic{width:16px;height:16px;margin:0}
+.mealcard:active{transform:scale(.985)}
+@media (prefers-reduced-motion:reduce){.mealcard:active{transform:none}}

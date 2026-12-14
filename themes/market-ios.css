@@ -90,3 +90,7 @@ input[type=text],input[type=tel],textarea{border:1px solid rgba(31,42,28,.14);ba
 .tabs.flash{animation:trayflash 1.2s ease 2}
 @keyframes trayflash{50%{box-shadow:var(--glass-shadow),0 0 0 4px rgba(60,122,59,.35)}}
 @media (prefers-reduced-motion:reduce){.tab{transition:none}}
+
+.mealcard{-webkit-backdrop-filter:blur(24px) saturate(180%);backdrop-filter:blur(24px) saturate(180%);border-radius:28px;transition:transform .15s}
+.mealcard .when{font-size:32px}
+.home-title{font-family:var(--font-head);font-weight:800;color:#1f2a1c;font-size:32px;letter-spacing:-.01em}

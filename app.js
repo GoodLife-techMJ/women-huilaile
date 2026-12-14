@@ -70,7 +70,7 @@ const parseJ = (s, d) => { try { return typeof s === 'string' ? JSON.parse(s || 
 /* ================= 狀態 ================= */
 let S = { members:[], menu:[], takeMenu:[], meals:[], replies:[] };
 let meId = (()=>{ try { return localStorage.getItem('family-meal-me') } catch(e){ return null } })();
-let curMeal = null, mode = null, pending = null, draft = null, saving = false;
+let curMeal = null, mode = null, pending = null, draft = null, saving = false, view = 'home';
 
 const me = () => S.members.find(m => m.id === meId);
 const mealOf = () => S.meals.find(m => m.id === curMeal) || S.meals[0];
@@ -113,10 +113,14 @@ function header(){
 function tabs(always){
   if (S.meals.length < (always ? 1 : 2)) return '';
   const cur = mealOf();
-  const by = m => { const c = S.members.find(x => x.id === m.createdBy);
-    return c ? `<span class="by">${avatar(c, 'mini')}${m.createdBy === meId ? '我' : esc(c.name)}發起</span>` : ''; };
+  const by = m => { const t = starter(m); return t ? `<span class="by">${t.av}${t.name}發起</span>` : ''; };
   return `<div class="tabs" role="tablist" aria-label="選聚餐日期">${S.meals.map(m =>
     `<button class="tab ${m.id===cur.id?'on':''}" role="tab" aria-selected="${m.id===cur.id}" onclick="pickMeal('${m.id}')"><span class="tw">${shortWhen(m)}</span>${by(m)}</button>`).join('')}</div>`;
+}
+function starter(m){
+  if (m.createdBy === 'elder') return { av: `<span class="av mini elder-mini">${ic('heart')}</span>`, name: '爺爺奶奶' };
+  const c = S.members.find(x => x.id === m.createdBy);
+  return c ? { av: avatar(c, 'mini'), name: m.createdBy === meId ? '我' : esc(c.name) } : null;
 }
 function comingList(meal){
   const kids = S.members.filter(m => !isElder(m));
@@ -126,9 +130,28 @@ function comingList(meal){
   return { yes, no, wait };
 }
 
+/* ---------- 孫子首頁：大家發起的聚餐 ---------- */
+function renderHome(){
+  let h = header();
+  h += `<div class="home-head"><h1 class="home-title">誰要回家吃飯？</h1>
+    <div class="hint">點一場聚餐來回覆</div></div>`;
+  h += S.meals.map(m => {
+    const { yes } = comingList(m); const mine = replyOf(m.id, meId).coming; const t = starter(m);
+    const st = mine === 'yes' ? '<span class="mystate st-yes">你會回去</span>' : mine === 'no' ? '<span class="mystate st-no">這次不回去</span>' : '<span class="mystate st-wait">還沒回覆</span>';
+    return `<button class="mealcard" onclick="pickMeal('${m.id}')">
+      ${st}<div class="when">${whenText(m)}</div>
+      ${m.note ? `<div class="mc-note">${esc(m.note)}</div>` : ''}
+      <div class="mc-foot">${t ? `<span class="by">${t.av}${t.name}發起</span>` : '<span></span>'}
+        <span class="mc-yes">${yes.slice(0,4).map(p => avatar(p, 'mini')).join('')}<b>${yes.length}</b> 人會回來</span></div>
+    </button>`; }).join('');
+  h += `<button class="big go" onclick="openCreate()">＋ 發起新的聚餐</button>` + pushCard();
+  $('#app').innerHTML = h;
+}
+
 /* ---------- 孫子頁 ---------- */
 function renderKid(){
   const meal = mealOf();
+  if (meal && view === 'home') return renderHome();
   let h = header();
   if (!meal) {
     h += `<div class="card" style="text-align:center"><h2>現在還沒有聚餐</h2>
@@ -413,8 +436,8 @@ async function saveSetup(){
 }
 
 /* ---------- 回覆：每次點選就自動送出 ---------- */
-function pickMeal(id){ flush(); curMeal = id; draft = null; render(); scrollTo(0,0); }
-function goHome(){ flush(); curMeal = null; draft = null; render(); scrollTo({ top: 0, behavior: 'smooth' }); }
+function pickMeal(id){ flush(); curMeal = id; view = 'meal'; draft = null; render(); scrollTo(0,0); }
+function goHome(){ flush(); curMeal = null; view = 'home'; draft = null; render(); scrollTo(0,0); }
 function showCurTab(){ const t = document.querySelector('.tab.on'); if (t) t.scrollIntoView({ inline:'center', block:'nearest' }); }
 function setComing(v){ draft.coming = v; render(); save(true); }
 function toggleWant(d){ const w = draft.wants; const i = w.indexOf(d); i>=0 ? w.splice(i,1) : w.push(d);
@@ -431,9 +454,7 @@ function addCustom(){
 function rmCustom(i){ const list = customList(draft.custom); list.splice(i, 1); draft.custom = list.join('、'); render(); save(true); }
 async function sayThanks(){
   draft.thanks = true; save(true); await flush();
-  toast('已說謝謝！');
-  scrollTo({ top: 0, behavior: 'smooth' });      // 回到最上面選日期
-  const t = document.querySelector('.tabs'); if (t) { t.classList.remove('flash'); void t.offsetWidth; t.classList.add('flash'); }
+  toast('已說謝謝！'); goHome();                  // 回首頁選別的聚餐
 }
 function save(now){ clearTimeout(pending); pending = setTimeout(flush, now ? 0 : 900); }
 async function flush(){
@@ -470,7 +491,7 @@ function drawCreate(){
 async function doCreate(){
   if (!createData.date) return toast('請選日期');
   const res = await call('createMeal', { ...createData, createdBy: PAGE === 'elder' ? 'elder' : meId });
-  closeMask(); curMeal = res.id; draft = null; await refresh(); toast('已發起！'); scrollTo(0,0);
+  closeMask(); curMeal = res.id; view = 'meal'; draft = null; await refresh(); toast('已發起！'); scrollTo(0,0);
 }
 async function delMeal(){
   const m = mealOf(); if (!m) return;
