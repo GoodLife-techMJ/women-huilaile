@@ -241,23 +241,95 @@ function renderSetup(){
       <div class="pick">
         ${d.avatar ? `<img class="av" src="${esc(d.avatar)}" alt="">` : `<span class="av">${ic('camera','cam')}</span>`}
         <button class="big plain" style="margin:0" onclick="$('#file').click()">${d.avatar ? '換一張照片' : '上傳照片'}</button>
+        ${cropSrc && d.avatar ? `<button class="big plain" style="margin:0" onclick="openCrop()">調整位置和大小</button>` : ''}
       </div>
     </div>
     <button class="big go" onclick="saveSetup()">完成</button>
     ${first ? '' : `<button class="big no" onclick="mode=null;render()">取消</button>`}`;
 }
+/* ---------- 大頭貼裁切（像 IG：兩指縮放、拖曳移動，圓框內就是頭像） ---------- */
+let crop = null, cropSrc = null;
 $('#file').addEventListener('change', e => {
-  const f = e.target.files[0]; if (!f) return;
-  const img = new Image(); const url = URL.createObjectURL(f);
-  img.onload = () => {                       // 縮成 200×200 正方形，檔案很小
-    const s = 200, c = document.createElement('canvas'); c.width = c.height = s;
-    const k = Math.min(img.width, img.height);
-    c.getContext('2d').drawImage(img, (img.width-k)/2, (img.height-k)/2, k, k, 0, 0, s, s);
-    setupData.avatar = c.toDataURL('image/jpeg', 0.75);
-    URL.revokeObjectURL(url); e.target.value = ''; renderSetup();
-  };
+  const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+  const url = URL.createObjectURL(f), img = new Image();
+  img.onload = () => { cropSrc = img; openCrop(); };
+  img.onerror = () => toast('這張照片打不開，換一張試試');
   img.src = url;
 });
+function openCrop(){
+  const img = cropSrc; if (!img) return;
+  const V = Math.min(320, window.innerWidth - 60);
+  const min = Math.max(V / img.naturalWidth, V / img.naturalHeight);
+  crop = { V, min, scale: min, x: (V - img.naturalWidth * min) / 2, y: (V - img.naturalHeight * min) / 2, pts: new Map() };
+  $('#sheet').innerHTML = `<h2>調整大頭貼</h2>
+    <div class="hint">用兩隻手指放大縮小，拖曳可以移動。圓圈裡面就是頭像。</div>
+    <div class="crop-box"><canvas id="cropc" width="${V*2}" height="${V*2}" style="width:${V}px;height:${V}px"></canvas></div>
+    <div class="zoom-row">
+      <button class="step" onclick="zoomBy(1/1.15)" aria-label="縮小">−</button>
+      <input type="range" id="zoom" min="1" max="4" step="0.01" value="1" oninput="zoomTo(this.value)" aria-label="放大縮小">
+      <button class="step" onclick="zoomBy(1.15)" aria-label="放大">＋</button>
+    </div>
+    <button class="big go" onclick="cropDone()">用這張照片</button>
+    <button class="big plain" onclick="$('#file').click()">重新選照片</button>
+    <button class="big no" onclick="closeMask()">取消</button>`;
+  $('#mask').classList.add('show');
+  const c = $('#cropc');
+  c.addEventListener('pointerdown', ev => { try { c.setPointerCapture(ev.pointerId); } catch(e){} crop.pts.set(ev.pointerId, { x: ev.clientX, y: ev.clientY }); });
+  c.addEventListener('pointermove', cropMove);
+  ['pointerup','pointercancel','pointerleave'].forEach(t => c.addEventListener(t, ev => crop.pts.delete(ev.pointerId)));
+  c.addEventListener('wheel', ev => { ev.preventDefault(); const r = c.getBoundingClientRect(); zoomAt(crop.scale * (ev.deltaY < 0 ? 1.08 : 1/1.08), ev.clientX - r.left, ev.clientY - r.top); }, { passive: false });
+  drawCrop();
+}
+function cropMove(ev){
+  if (!crop || !crop.pts.has(ev.pointerId)) return;
+  const pts = crop.pts, prev = [...pts.values()].map(p => ({...p}));
+  const before = pts.get(ev.pointerId); const was = { ...before };
+  before.x = ev.clientX; before.y = ev.clientY;
+  if (pts.size === 1) { crop.x += before.x - was.x; crop.y += before.y - was.y; clampCrop(); drawCrop(); }
+  else if (pts.size >= 2) {                      // 兩指：依兩指距離縮放，以兩指中間為中心
+    const now = [...pts.values()].slice(0, 2);
+    const old = prev.slice(0, 2);
+    const d0 = Math.hypot(old[0].x - old[1].x, old[0].y - old[1].y), d1 = Math.hypot(now[0].x - now[1].x, now[0].y - now[1].y);
+    const r = $('#cropc').getBoundingClientRect();
+    const mx = (now[0].x + now[1].x) / 2 - r.left, my = (now[0].y + now[1].y) / 2 - r.top;
+    const omx = (old[0].x + old[1].x) / 2 - r.left, omy = (old[0].y + old[1].y) / 2 - r.top;
+    crop.x += mx - omx; crop.y += my - omy;
+    if (d0 > 0) zoomAt(crop.scale * d1 / d0, mx, my); else { clampCrop(); drawCrop(); }
+  }
+}
+function zoomAt(ns, cx, cy){
+  ns = Math.min(crop.min * 4, Math.max(crop.min, ns));
+  const k = ns / crop.scale;
+  crop.x = cx - (cx - crop.x) * k; crop.y = cy - (cy - crop.y) * k; crop.scale = ns;
+  clampCrop(); drawCrop();
+  const z = $('#zoom'); if (z) z.value = (crop.scale / crop.min).toFixed(2);
+}
+function zoomTo(v){ zoomAt(crop.min * Number(v), crop.V / 2, crop.V / 2); }
+function zoomBy(f){ zoomAt(crop.scale * f, crop.V / 2, crop.V / 2); }
+function clampCrop(){                              // 照片一定要蓋滿整個框
+  const w = cropSrc.naturalWidth * crop.scale, h = cropSrc.naturalHeight * crop.scale, V = crop.V;
+  crop.x = Math.min(0, Math.max(V - w, crop.x)); crop.y = Math.min(0, Math.max(V - h, crop.y));
+}
+function drawCrop(){
+  const c = $('#cropc'); if (!c) return;
+  const g = c.getContext('2d'), V = crop.V, d = 2;
+  g.setTransform(d, 0, 0, d, 0, 0); g.clearRect(0, 0, V, V);
+  g.imageSmoothingQuality = 'high';
+  g.drawImage(cropSrc, crop.x, crop.y, cropSrc.naturalWidth * crop.scale, cropSrc.naturalHeight * crop.scale);
+  g.fillStyle = 'rgba(0,0,0,.5)';                  // 圓框外面變暗
+  g.beginPath(); g.rect(0, 0, V, V); g.arc(V/2, V/2, V/2 - 4, 0, Math.PI * 2, true); g.fill();
+  g.strokeStyle = 'rgba(255,255,255,.95)'; g.lineWidth = 3;
+  g.beginPath(); g.arc(V/2, V/2, V/2 - 4, 0, Math.PI * 2); g.stroke();
+}
+function cropDone(){
+  const S = 320, out = document.createElement('canvas'); out.width = out.height = S;
+  const g = out.getContext('2d'); g.imageSmoothingQuality = 'high';
+  const sx = -crop.x / crop.scale, sy = -crop.y / crop.scale, sw = crop.V / crop.scale;
+  g.drawImage(cropSrc, sx, sy, sw, sw, 0, 0, S, S);
+  let q = 0.85, data = out.toDataURL('image/jpeg', q);
+  while (data.length > 42000 && q > 0.5) { q -= 0.07; data = out.toDataURL('image/jpeg', q); }   // 試算表一格放得下
+  setupData.avatar = data; closeMask(); renderSetup();
+}
 async function saveSetup(){
   const d = setupData;
   if (!d.name.trim()) return toast('請寫上名字');
