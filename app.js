@@ -76,8 +76,8 @@ const me = () => S.members.find(m => m.id === meId);
 const mealOf = () => S.meals.find(m => m.id === curMeal) || S.meals[0];
 function replyOf(mealId, memberId){
   const r = S.replies.find(r => r.mealId === mealId && r.memberId === memberId);
-  return r ? { coming:r.coming, wants:parseJ(r.wants,[]), custom:r.custom||'', takeout:parseJ(r.takeout,{}), note:r.note||'' }
-           : { coming:'', wants:[], custom:'', takeout:{}, note:'' };
+  return r ? { coming:r.coming, wants:parseJ(r.wants,[]), custom:r.custom||'', takeout:parseJ(r.takeout,{}), note:r.note||'', thanks:!!r.thanks && r.thanks!=='false' }
+           : { coming:'', wants:[], custom:'', takeout:{}, note:'', thanks:false };
 }
 
 const CACHE_KEY = 'family-meal-cache';
@@ -110,8 +110,8 @@ function header(){
   return `<div class="top">${avatar(m)}<div class="who">${esc(m.name)}</div>
     <button onclick="openSetup()">改名字／照片</button></div>`;
 }
-function tabs(){
-  if (S.meals.length < 2) return '';
+function tabs(always){
+  if (S.meals.length < (always ? 1 : 2)) return '';
   const cur = mealOf();
   return `<div class="tabs">${S.meals.map(m =>
     `<button class="tab ${m.id===cur.id?'on':''}" onclick="pickMeal('${m.id}')">${shortWhen(m)}</button>`).join('')}</div>`;
@@ -138,7 +138,7 @@ function renderKid(){
   const { yes, wait } = comingList(meal);
   const wantCount = d => S.replies.filter(x => x.mealId===meal.id && x.memberId!==meId && x.coming!=='no' && parseJ(x.wants,[]).includes(d)).length + (r.wants.includes(d)?1:0);
 
-  h += tabs();
+  h += tabs(true);
   h += `<div class="card"><div class="when">${whenText(meal)}</div>
     ${meal.note ? `<div class="note">${ic('announce')}${esc(meal.note)}</div>` : ''}
     <button class="big go ${r.coming==='yes'?'on':''} ${r.coming==='no'?'dim':''}" onclick="setComing('yes')">${r.coming==='yes'?'<span class="chk"></span>':ic('home','onbtn')}我要回家吃</button>
@@ -170,6 +170,9 @@ function renderKid(){
 
   h += `<div class="card"><label class="t" style="margin-top:0">想跟爺爺奶奶說的話</label>
     <textarea id="note" placeholder="例如：會晚一點到，大概 7 點" oninput="edit('note',this.value)">${esc(r.note)}</textarea></div>`;
+
+  h += `<button class="big go thankbtn ${r.thanks?'on':''}" onclick="sayThanks()">${ic('heart','onbtn')}謝謝爺爺奶奶</button>
+    ${r.thanks ? '<div class="hint" style="text-align:center;margin:-4px 0 16px">爺爺奶奶看得到你的愛心</div>' : ''}`;
 
   h += `<button class="big plain" onclick="openCreate()">＋ 發起新的聚餐</button>
         <button class="big plain" onclick="openMenu()">${ic('pencil')}編輯菜單</button>
@@ -203,8 +206,12 @@ function renderElder(){
   h += `<div class="card" style="text-align:center"><div class="when">${whenText(meal)}</div>
     ${meal.note ? `<div class="note">${ic('announce')}${esc(meal.note)}</div>` : ''}</div>`;
 
+  const thanked = p => replyOf(meal.id, p.id).thanks;
+  const face = p => `<div class="person"><div class="avw">${avatar(p)}${thanked(p) ? `<span class="love" title="謝謝爺爺奶奶">${ic('heart')}</span>` : ''}</div>${esc(p.name)}</div>`;
+  const otherThanks = S.members.filter(p => !isElder(p) && thanked(p) && !yes.includes(p));
   h += `<div class="card"><div class="count">會回來吃飯 <b>${yes.length}</b> 人</div>
-    <div class="people">${yes.map(p=>`<div class="person">${avatar(p)}${esc(p.name)}</div>`).join('') || '<div class="hint" style="font-size:24px">還沒有人回覆</div>'}</div>
+    <div class="people">${yes.map(face).join('') || '<div class="hint" style="font-size:24px">還沒有人回覆</div>'}</div>
+    ${otherThanks.length ? `<div class="hint" style="margin-top:12px;font-size:24px">也說謝謝：</div><div class="people">${otherThanks.map(face).join('')}</div>` : ''}
     ${wait.length ? `<div class="hint" style="margin-top:12px;font-size:24px">還沒說：${wait.map(p=>esc(p.name)).join('、')}</div>` : ''}</div>`;
 
   const wl = Object.entries(wantTally).sort((a,b)=>b[1].length-a[1].length);
@@ -404,6 +411,12 @@ function toggleWant(d){ const w = draft.wants; const i = w.indexOf(d); i>=0 ? w.
   if (!draft.coming) draft.coming = 'yes'; render(); save(); }
 function stepTake(d, n){ const q = Math.max(0, (draft.takeout[d]||0) + n); if (q) draft.takeout[d] = q; else delete draft.takeout[d]; render(); save(); }
 function edit(k, v){ draft[k] = v; save(); }
+async function sayThanks(){
+  draft.thanks = true; save(true); await flush();
+  toast('已說謝謝！');
+  scrollTo({ top: 0, behavior: 'smooth' });      // 回到最上面選日期
+  const t = document.querySelector('.tabs'); if (t) { t.classList.remove('flash'); void t.offsetWidth; t.classList.add('flash'); }
+}
 function save(now){ clearTimeout(pending); pending = setTimeout(flush, now ? 0 : 900); }
 async function flush(){
   if (!pending || !draft) return; clearTimeout(pending); pending = null;

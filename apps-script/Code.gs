@@ -16,7 +16,7 @@ const SHEET_ID = '17dJTnEpSz6gjT2s8Y34hFBIC53_CNpfxiYZXG6YqtMk';
 const SHEETS = {
   Members: ['id', 'name', 'role', 'avatar', 'created', 'phone'],   // phone 只用來找回自己的資料，不會傳給網站
   Meals:   ['id', 'date', 'meal', 'note', 'createdBy', 'created'],
-  Replies: ['mealId', 'memberId', 'coming', 'wants', 'custom', 'takeout', 'note', 'updated'],
+  Replies: ['mealId', 'memberId', 'coming', 'wants', 'custom', 'takeout', 'note', 'updated', 'thanks'],
   Menu:    ['name', 'type'],  // type: want = 孫子想吃, take = 外帶區
   Subs:    ['endpoint', 'p256dh', 'auth', 'role', 'memberId', 'created']   // 手機通知的訂閱
 };
@@ -185,7 +185,7 @@ const H = {
       mealId: p.mealId, memberId: p.memberId, coming: p.coming || '',
       wants: JSON.stringify(p.wants || []), custom: p.custom || '',
       takeout: JSON.stringify(p.takeout || {}), note: p.note || '',
-      updated: new Date().toISOString()
+      thanks: p.thanks ? 'yes' : '', updated: new Date().toISOString()
     }, o => o.mealId === p.mealId && o.memberId === p.memberId);
     return {};
   },

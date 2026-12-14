@@ -149,3 +149,15 @@ h1{display:flex;justify-content:center;align-items:center}
 .found .pick .av{width:120px;height:120px}
 .found .when{text-align:center;font-size:30px}
 .later{display:block;margin:6px auto;background:none;color:var(--sub);font-size:var(--fs-s);padding:10px;text-decoration:underline}
+
+/* 謝謝爺爺奶奶 */
+.thankbtn{margin-top:4px}
+.thankbtn.on{filter:saturate(1.15)}
+.avw{position:relative;display:inline-block}
+.love{position:absolute;right:-6px;bottom:-4px;width:34px;height:34px;border-radius:50%;background:#fff;
+  display:flex;align-items:center;justify-content:center;box-shadow:0 2px 6px rgba(0,0,0,.18)}
+.love .ic{width:24px;height:24px;margin:0}
+.gp .love{width:40px;height:40px}.gp .love .ic{width:28px;height:28px}
+.tabs.flash{animation:tabflash 1.2s ease 2}
+@keyframes tabflash{50%{box-shadow:0 0 0 4px var(--accent);border-radius:18px}}
+@media (prefers-reduced-motion:reduce){.tabs.flash{animation:none}}
