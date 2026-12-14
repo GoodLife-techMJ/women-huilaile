@@ -1,0 +1,18 @@
+/* 8 精品晚宴：石白、墨黑、香檳金細線，宋體寬字距，直角 */
+@import url("https://cdn.jsdelivr.net/npm/@fontsource/noto-serif-tc@5/400.css"); @import url("https://cdn.jsdelivr.net/npm/@fontsource/noto-serif-tc@5/700.css");
+@import url("https://cdn.jsdelivr.net/npm/@fontsource/chiron-hei-hk@5/400.css"); @import url("https://cdn.jsdelivr.net/npm/@fontsource/chiron-hei-hk@5/700.css");
+:root{--bg:#f3f3f1;--card:#ffffff;--ink:#1c1c1c;--accent:#1c1c1c;--accent-deep:#000;--accent-soft:#f1ece3;
+  --sub:#5f5a52;--line:#e2ddd3;--edge:#b3a990;--take-bg:#ffffff;--banner-bg:#1c1c1c;--banner-ink:#e8d6b0;--heart:#c9a66b;--icon:#9c7a45;
+  --font-head:"Noto Serif TC",serif;--w-head:700;--r:0;--r-card:0;--card-border:1px solid #e2ddd3}
+.card{padding:26px 22px}
+h1,h2,.when,.thanks,.elder-title{letter-spacing:.14em}
+h2{font-weight:700;color:var(--ink)!important;border-bottom:1px solid #9c7a45;padding-bottom:10px}
+.when{font-weight:400;font-size:40px}
+.count b,.tally b{color:#9c7a45;font-weight:400;font-family:"Noto Serif TC",serif}
+.go.on{box-shadow:inset 0 0 0 2px #9c7a45}
+.thanks{font-weight:400;font-size:30px;padding:24px;outline:1px solid #9c7a45;outline-offset:-8px}
+.dish.on{background:#f1ece3;color:#1c1c1c;border-color:#9c7a45}
+.dish.on .ck{background:#9c7a45;border-color:#9c7a45}
+.step{border-width:1px;color:#1c1c1c;border-color:#1c1c1c}
+.plain{color:#1c1c1c;border-width:1px;border-color:#1c1c1c}
+.av{border-radius:50%}

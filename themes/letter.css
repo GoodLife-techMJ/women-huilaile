@@ -1,0 +1,17 @@
+/* 4 家書：像寫給家人的信，楷書、藍墨水、橫線信紙，選了的菜蓋上紅圈 */
+@import url("https://cdn.jsdelivr.net/npm/@fontsource/lxgw-wenkai-tc@5/400.css"); @import url("https://cdn.jsdelivr.net/npm/@fontsource/lxgw-wenkai-tc@5/700.css");
+:root{--bg:#fbfbf7;--card:transparent;--ink:#1d2b4f;--accent:#1d2b4f;--accent-deep:#0f1a36;--accent-soft:#eef1f8;
+  --sub:#4f5b78;--line:#c9d3e6;--edge:#8f9bb8;--take-bg:transparent;--banner-bg:transparent;--banner-ink:#b42318;--heart:#b42318;--icon:#1d2b4f;
+  --font-body:"LXGW WenKai TC","Kaiti TC",serif;--font-head:var(--font-body);--w-head:700;--r:8px;--r-card:0;--card-border:0}
+body{background:#fbfbf7 repeating-linear-gradient(transparent 0 46px,#d7def0 46px 48px);font-size:24px}
+.card{padding:14px 6px;border-bottom:2px solid #1d2b4f}
+.thanks{font-size:34px;border:3px solid #b42318;border-radius:50% 46% 52% 48%/60% 55% 50% 45%;padding:22px 10px;transform:rotate(-1.2deg)}
+.dish{background:rgba(255,255,255,.7);border:2px solid var(--line)}
+.dish.on{background:rgba(255,255,255,.9);color:#1d2b4f;border-color:#b42318;border-width:3px;border-radius:46% 54% 50% 50%/56% 46% 54% 44%}
+.dish.on .ck{background:#b42318;border-color:#b42318}
+.go{background:#1d2b4f}
+.go.on{background:#b42318;box-shadow:none}
+.dish small,.tally span{color:#b42318}
+.when{font-size:40px}
+input[type=text],textarea{background:#fff}
+.step{color:#1d2b4f;border-color:#1d2b4f}

@@ -1,0 +1,16 @@
+/* 6 冰箱貼：卡片像貼在冰箱門上的便條，頂端有磁鐵，粉圓字體 */
+@import url("https://cdn.jsdelivr.net/npm/@fontsource/huninn@5/400.css");
+:root{--bg:#e8ecef;--card:#ffffff;--ink:#23272b;--accent:#1e7f7b;--accent-deep:#14615e;--accent-soft:#e2f2f1;
+  --sub:#545b62;--line:#dde2e6;--edge:#a3abb3;--take-bg:#fff8dc;--banner-bg:#e2553b;--banner-ink:#fff;--heart:#fff;--icon:#1e7f7b;
+  --font-body:"Huninn",sans-serif;--font-head:"Huninn",sans-serif;--w-head:400;--r:22px;--r-card:8px;
+  --card-border:0;--card-shadow:0 2px 0 rgba(0,0,0,.06),0 8px 18px rgba(35,39,43,.10)}
+body{background:linear-gradient(90deg,#e3e7ea,#eef1f3 40%,#e5e9ec)}
+.big,.dish,.row .n,.tally,label.t,.top .who,.seg button,.count,h2,.qty,.step{font-weight:400}
+.card{position:relative;margin:28px 4px}
+.card::before{content:"";position:absolute;top:-12px;left:50%;width:28px;height:28px;margin-left:-14px;border-radius:50%;
+  background:#e2553b;box-shadow:inset -4px -4px 0 rgba(0,0,0,.15),0 2px 4px rgba(0,0,0,.2)}
+.wrap>.card:nth-of-type(2n){transform:rotate(.6deg)} .wrap>.card:nth-of-type(2n+1){transform:rotate(-.5deg)}
+.wrap>.card:nth-of-type(3n)::before{background:#f0c64a} .wrap>.card:nth-of-type(3n+1)::before{background:#1e7f7b}
+.takesec{background:#fff8dc}
+.thanks{transform:rotate(-1.5deg);font-size:30px;border-radius:8px}
+.dish.on{background:#e2f2f1}

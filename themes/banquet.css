@@ -1,0 +1,14 @@
+/* 3 辦桌紅：喜宴紅與金，謝謝爺爺奶奶做成紅紙金框 */
+@import url("https://cdn.jsdelivr.net/npm/@fontsource/noto-serif-tc@5/700.css"); @import url("https://cdn.jsdelivr.net/npm/@fontsource/noto-serif-tc@5/900.css");
+@import url("https://cdn.jsdelivr.net/npm/@fontsource/chiron-hei-hk@5/400.css"); @import url("https://cdn.jsdelivr.net/npm/@fontsource/chiron-hei-hk@5/700.css");
+:root{--bg:#fdf6f4;--card:#ffffff;--ink:#3a1414;--accent:#a3171f;--accent-deep:#7e0f16;--accent-soft:#fbe8e6;
+  --sub:#74504b;--line:#f0d9d4;--edge:#c9a7a0;--take-bg:#fff;--banner-bg:#a3171f;--banner-ink:#fbe7b5;--heart:#e7c07a;--icon:#a3171f;
+  --font-head:"Noto Serif TC",serif;--w-head:900;--r:14px;--r-card:18px;--card-border:2px solid #f0d9d4}
+.thanks{font-size:32px;letter-spacing:.12em;padding:22px 12px;border-radius:6px;
+  box-shadow:inset 0 0 0 4px #a3171f,inset 0 0 0 6px #b8893a,inset 0 0 0 9px #a3171f,inset 0 0 0 10px #b8893a}
+.count b{display:inline-flex;align-items:center;justify-content:center;width:1.6em;height:1.6em;border-radius:50%;
+  background:#a3171f;color:#fbe7b5;font-size:40px}
+.gp .count b{font-size:54px}
+.when{color:#a3171f;letter-spacing:.06em}
+.wantsec,.takesec{border-color:#b8893a}
+h2{letter-spacing:.06em}

@@ -1,0 +1,15 @@
+/* 9 復古電鍋：老家電的粉綠與紅，厚實膠囊按鈕 */
+@import url("https://cdn.jsdelivr.net/npm/@fontsource/chiron-hei-hk@5/400.css"); @import url("https://cdn.jsdelivr.net/npm/@fontsource/chiron-hei-hk@5/800.css"); @import url("https://cdn.jsdelivr.net/npm/@fontsource/chiron-hei-hk@5/900.css");
+:root{--bg:#dcebe0;--card:#fffdf8;--ink:#1f3b33;--accent:#cf3d35;--accent-deep:#a92d27;--accent-soft:#fbe5e1;
+  --sub:#4c645c;--line:#c6dacc;--edge:#8fa79d;--take-bg:#fffdf8;--banner-bg:#1f3b33;--banner-ink:#fffdf8;--heart:#ff8b80;--icon:#cf3d35;
+  --font-head:"Chiron Hei HK",sans-serif;--w-head:900;--r:999px;--r-card:28px;--card-border:3px solid #1f3b33;--card-shadow:0 6px 0 #1f3b33}
+.big{box-shadow:0 6px 0 #1f3b33;border:3px solid #1f3b33;margin:14px 0 20px}
+.big:active{transform:translateY(4px);box-shadow:0 2px 0 #1f3b33}
+.no{background:#fffdf8}
+.dish{border-radius:22px;border-color:#c6dacc}
+.dish.on{border-color:#cf3d35}
+.thanks{border-radius:999px;font-size:28px}
+.step{border-color:#1f3b33;box-shadow:0 4px 0 #1f3b33;color:#cf3d35}
+.when{font-size:38px}
+.count b{color:#cf3d35}
+.go.on{box-shadow:0 6px 0 #1f3b33,0 0 0 6px #fbe5e1}

@@ -51,7 +51,7 @@ function whenText(m){
   const d = new Date(y, mo-1, da);
   const diff = Math.round((d - new Date(new Date().toDateString())) / 864e5);
   const rel = diff===0 ? '今天' : diff===1 ? '明天' : diff===2 ? '後天' : '';
-  return `${mo}月${da}日（${WEEK[d.getDay()]}）${m.meal}` + (rel ? `<div class="hint" style="font-size:24px">${rel}</div>` : '');
+  return `<span class="wd">${mo}月${da}日（${WEEK[d.getDay()]}）</span><span class="wm">${m.meal}</span>` + (rel ? `<div class="hint" style="font-size:24px">${rel}</div>` : '');
 }
 function shortWhen(m){ const [,mo,da] = m.date.split('-').map(Number); const d=new Date(m.date+'T00:00');
   return `${mo}/${da}（${WEEK[d.getDay()]}）${m.meal}`; }
@@ -61,6 +61,7 @@ function avatar(m, cls=''){
 }
 function toast(t){ const el = $('#toast'); el.textContent = t; el.classList.add('show');
   clearTimeout(toast.t); toast.t = setTimeout(()=>el.classList.remove('show'), 1600); }
+const ic = (n, cls='') => `<span class="ic ic-${n} ${cls}" aria-hidden="true"></span>`;
 const isElder = m => m && m.role === 'elder';
 const parseJ = (s, d) => { try { return typeof s === 'string' ? JSON.parse(s || 'null') ?? d : (s ?? d) } catch(e){ return d } };
 
@@ -132,25 +133,25 @@ function renderKid(){
 
   h += tabs();
   h += `<div class="card"><div class="when">${whenText(meal)}</div>
-    ${meal.note ? `<div class="note">📣 ${esc(meal.note)}</div>` : ''}
-    <button class="big go ${r.coming==='yes'?'on':''} ${r.coming==='no'?'dim':''}" onclick="setComing('yes')">${r.coming==='yes'?'✓ ':'🏠 '}我要回家吃</button>
-    <button class="big no ${r.coming==='no'?'on':''}" onclick="setComing('no')">${r.coming==='no'?'✓ ':''}這次不回去</button>
+    ${meal.note ? `<div class="note">${ic('announce')}${esc(meal.note)}</div>` : ''}
+    <button class="big go ${r.coming==='yes'?'on':''} ${r.coming==='no'?'dim':''}" onclick="setComing('yes')">${r.coming==='yes'?'<span class="chk"></span>':ic('home','onbtn')}我要回家吃</button>
+    <button class="big no ${r.coming==='no'?'on':''}" onclick="setComing('no')">${r.coming==='no'?'<span class="chk"></span>':''}這次不回去</button>
   </div>`;
 
   h += `<div class="card"><div class="count">會回家吃飯 <b>${yes.length}</b> 人</div>
     <div class="people">${yes.map(p=>`<div class="person">${avatar(p)}${esc(p.name)}</div>`).join('') || '<div class="hint">還沒有人回覆，當第一個！</div>'}</div>
     ${wait.length ? `<div class="hint" style="margin-top:10px">還沒回覆：${wait.map(p=>esc(p.name)).join('、')}</div>` : ''}</div>`;
 
-  h += `<div class="card wantsec"><h2>🍲 孫子想吃</h2>
+  h += `<div class="card wantsec"><h2>${ic('bowl')}孫子想吃</h2>
     <div class="hint" style="margin-bottom:10px">點想吃的菜，可以選好幾樣</div>
     <div class="dishes">${S.menu.map(d => { const c = wantCount(d);
-      return `<button class="dish ${r.wants.includes(d)?'on':''}" onclick="toggleWant('${esc(d)}')"><span class="ck">${r.wants.includes(d)?'✓':''}</span><span class="dn">${esc(d)}</span>${c?`<small>${c} 人想吃</small>`:''}</button>`; }).join('')}</div>
+      return `<button class="dish ${r.wants.includes(d)?'on':''}" onclick="toggleWant('${esc(d)}')"><span class="ck"></span><span class="dn">${esc(d)}</span>${c?`<small>${c} 人想吃</small>`:''}</button>`; }).join('')}</div>
     <label class="t">其他想吃的</label>
     <input type="text" id="custom" value="${esc(r.custom)}" placeholder="例如：奶奶的紅豆湯" oninput="edit('custom',this.value)">
   </div>`;
 
-  h += `<div class="card takesec"><div class="thanks">謝謝爺爺奶奶<br>填滿冰箱 ❤️</div>
-    <h2 style="color:var(--orange)">🥡 外帶區</h2>
+  h += `<div class="card takesec"><div class="thanks">謝謝爺爺奶奶<br>填滿冰箱 ${ic('heart')}</div>
+    <h2>${ic('takeout')}外帶區</h2>
     <div class="hint" style="margin-bottom:6px">想帶回家的，按 ＋ 選幾份</div>
     ${S.takeMenu.map(d => { const q = r.takeout[d] || 0;
       return `<div class="row"><div class="n">${esc(d)}</div><div class="ctl">
@@ -163,7 +164,7 @@ function renderKid(){
     <textarea id="note" placeholder="例如：會晚一點到，大概 7 點" oninput="edit('note',this.value)">${esc(r.note)}</textarea></div>`;
 
   h += `<button class="big plain" onclick="openCreate()">＋ 發起新的聚餐</button>
-        <button class="big plain" onclick="openMenu()">✏️ 編輯菜單</button>
+        <button class="big plain" onclick="openMenu()">${ic('pencil')}編輯菜單</button>
         ${meal.createdBy===meId ? `<button class="big plain" style="color:var(--red);border-color:var(--red)" onclick="delMeal()">取消這場聚餐</button>`:''}`;
   $('#app').innerHTML = h;
 }
@@ -171,11 +172,11 @@ function renderKid(){
 /* ---------- 爺爺奶奶頁（只看結果，字最大） ---------- */
 function renderElder(){
   const meal = mealOf();
-  let h = `<div class="gp"><div class="elder-title">🏠 我們回來了</div>`;
+  let h = `<div class="gp"><div class="elder-title">${ic('home')}我們回來了</div>`;
   if (!meal) {
     h += `<div class="card" style="text-align:center"><h2 style="font-size:32px">這幾天還沒有人約</h2>
       <button class="big go" onclick="openCreate()">叫孫子回來吃飯</button></div>
-      <button class="big plain" onclick="refresh().then(()=>toast('已更新'))">🔄 重新看一次</button></div>`;
+      <button class="big plain" onclick="refresh().then(()=>toast('已更新'))">${ic('refresh')}重新看一次</button></div>`;
     $('#app').innerHTML = h; return;
   }
   const { yes, wait } = comingList(meal);
@@ -191,28 +192,28 @@ function renderElder(){
 
   h += tabs();
   h += `<div class="card" style="text-align:center"><div class="when">${whenText(meal)}</div>
-    ${meal.note ? `<div class="note">📣 ${esc(meal.note)}</div>` : ''}</div>`;
+    ${meal.note ? `<div class="note">${ic('announce')}${esc(meal.note)}</div>` : ''}</div>`;
 
   h += `<div class="card"><div class="count">會回來吃飯 <b>${yes.length}</b> 人</div>
     <div class="people">${yes.map(p=>`<div class="person">${avatar(p)}${esc(p.name)}</div>`).join('') || '<div class="hint" style="font-size:24px">還沒有人回覆</div>'}</div>
     ${wait.length ? `<div class="hint" style="margin-top:12px;font-size:24px">還沒說：${wait.map(p=>esc(p.name)).join('、')}</div>` : ''}</div>`;
 
   const wl = Object.entries(wantTally).sort((a,b)=>b[1].length-a[1].length);
-  h += `<div class="card wantsec"><h2 style="font-size:32px">🍲 孫子想吃</h2>
+  h += `<div class="card wantsec"><h2 style="font-size:32px">${ic('bowl')}孫子想吃</h2>
     ${wl.map(([d, who]) => `<div class="tally"><div>${esc(d)}<span>${who.map(esc).join('、')}</span></div><b>${who.length} 人</b></div>`).join('')}
     ${customs.map(({p, r}) => `<div class="msg">${avatar(p)}<div><b>${esc(p.name)}</b> 還想吃：${esc(r.custom)}</div></div>`).join('')}
     ${!wl.length && !customs.length ? '<div class="hint" style="font-size:24px">還沒有人點菜</div>' : ''}</div>`;
 
   const tl = Object.entries(takeTally);
-  h += `<div class="card takesec"><div class="thanks">謝謝爺爺奶奶<br>填滿冰箱 ❤️</div>
-    <h2 style="font-size:32px;color:var(--orange)">🥡 要帶走的</h2>
+  h += `<div class="card takesec"><div class="thanks">謝謝爺爺奶奶<br>填滿冰箱 ${ic('heart')}</div>
+    <h2 style="font-size:32px">${ic('takeout')}要帶走的</h2>
     ${tl.map(([d, t]) => `<div class="tally"><div>${esc(d)}<span>${t.who.map(esc).join('、')}</span></div><b>${t.n} 份</b></div>`).join('')
       || '<div class="hint" style="font-size:24px">還沒有人要帶走</div>'}</div>`;
 
-  if (notes.length) h += `<div class="card"><h2 style="font-size:32px">💬 孫子說</h2>
+  if (notes.length) h += `<div class="card"><h2 style="font-size:32px">${ic('chat')}孫子說</h2>
     ${notes.map(({p, r}) => `<div class="msg">${avatar(p)}<div><b>${esc(p.name)}</b>：${esc(r.note)}</div></div>`).join('')}</div>`;
 
-  h += `<button class="big plain" onclick="refresh().then(()=>toast('已更新'))">🔄 重新看一次</button>
+  h += `<button class="big plain" onclick="refresh().then(()=>toast('已更新'))">${ic('refresh')}重新看一次</button>
         <button class="big plain" onclick="openCreate()">叫孫子回來吃飯</button></div>`;
   $('#app').innerHTML = h;
 }
@@ -224,14 +225,14 @@ function renderSetup(){
   if (!setupData) setupData = { name:'', avatar:'' };
   const d = setupData, first = !meId;
   $('#app').innerHTML = `
-    <h1>${first ? '我們回來了 🏠' : '修改我的資料'}</h1>
+    <h1>${first ? `${ic('home')}我們回來了` : '修改我的資料'}</h1>
     ${first ? '<div class="hint" style="text-align:center">第一次使用，先讓大家認識你</div>' : ''}
     <div class="card">
       <label class="t" style="margin-top:0">1. 你的名字</label>
       <input type="text" id="nm" value="${esc(d.name)}" placeholder="例如：小明" oninput="setupData.name=this.value">
       <label class="t">2. 大頭貼</label>
       <div class="pick">
-        ${d.avatar ? `<img class="av" src="${esc(d.avatar)}" alt="">` : `<span class="av">📷</span>`}
+        ${d.avatar ? `<img class="av" src="${esc(d.avatar)}" alt="">` : `<span class="av">${ic('camera','cam')}</span>`}
         <button class="big plain" style="margin:0" onclick="$('#file').click()">${d.avatar ? '換一張照片' : '上傳照片'}</button>
       </div>
     </div>
@@ -275,7 +276,7 @@ async function flush(){
     const i = S.replies.findIndex(r => r.mealId===d.mealId && r.memberId===meId);
     const row = { ...d, wants: JSON.stringify(d.wants), takeout: JSON.stringify(d.takeout) };
     i >= 0 ? S.replies[i] = row : S.replies.push(row);
-    toast('已送出 ✓');
+    toast('已送出');
     if (document.activeElement.tagName !== 'INPUT' && document.activeElement.tagName !== 'TEXTAREA') render();
   } catch(e){ toast('沒送出去，再按一次'); }
 }
@@ -317,8 +318,8 @@ function menuBlock(title, list, type, ph){
 }
 function drawMenu(){
   $('#sheet').innerHTML = `<h2>編輯菜單</h2><div class="hint">爺爺奶奶的拿手菜都放進來</div>
-    ${menuBlock('🍲 孫子想吃', S.menu, 'want', '例如：麻油雞')}
-    ${menuBlock('🥡 外帶區', S.takeMenu, 'take', '例如：蘿蔔糕')}
+    ${menuBlock(`${ic('bowl')}孫子想吃`, S.menu, 'want', '例如：麻油雞')}
+    ${menuBlock(`${ic('takeout')}外帶區`, S.takeMenu, 'take', '例如：蘿蔔糕')}
     <button class="big no" style="margin-top:22px" onclick="closeMask()">完成</button>`;
 }
 async function addDish(type){ const v = $('#new-'+type).value.trim(); if (!v) return;

@@ -1,0 +1,14 @@
+/* 2 老花磚：台灣老厝磁磚的鈷藍，最上方一條花磚紋樣 */
+@import url("https://cdn.jsdelivr.net/npm/@fontsource/chiron-hei-hk@5/400.css"); @import url("https://cdn.jsdelivr.net/npm/@fontsource/chiron-hei-hk@5/800.css");
+:root{--bg:#f3f6fa;--card:#ffffff;--ink:#182a4a;--accent:#1f4fa0;--accent-deep:#163a78;--accent-soft:#e6eef9;
+  --sub:#4c5d78;--line:#d6deea;--edge:#93a3bd;--take-bg:#eef5f2;--banner-bg:#1f4fa0;--banner-ink:#fff;--heart:#f6c9c0;
+  --font-head:"Chiron Hei HK",sans-serif;--w-head:800;--r:6px;--r-card:6px;--card-border:2px solid #182a4a;--card-shadow:4px 4px 0 #182a4a}
+body::before{content:"";display:block;height:56px;background:
+  radial-gradient(circle at 50% 50%,#7fb7a4 0 7px,transparent 8px) 0 0/56px 56px,
+  conic-gradient(from 45deg,#1f4fa0 0 25%,#f3f6fa 0 50%,#1f4fa0 0 75%,#f3f6fa 0) 0 0/28px 28px;border-bottom:3px solid #182a4a}
+.takesec{border-color:#2d6e5b;box-shadow:4px 4px 0 #2d6e5b}
+.takesec h2{color:#2d6e5b}
+.thanks{background:repeating-linear-gradient(45deg,#1f4fa0 0 12px,#2457b0 12px 24px);border:3px solid #182a4a}
+.step{border-radius:6px}
+.dish{border-color:#d6deea}
+.go.on{box-shadow:4px 4px 0 #182a4a}

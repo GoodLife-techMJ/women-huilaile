@@ -1,0 +1,16 @@
+/* 1 青瓷：你的綠色配色，宋體大字，細線分隔，安靜有質感 */
+@import url("https://cdn.jsdelivr.net/npm/@fontsource/noto-serif-tc@5/700.css"); @import url("https://cdn.jsdelivr.net/npm/@fontsource/noto-serif-tc@5/900.css");
+@import url("https://cdn.jsdelivr.net/npm/@fontsource/chiron-hei-hk@5/400.css"); @import url("https://cdn.jsdelivr.net/npm/@fontsource/chiron-hei-hk@5/700.css");
+:root{--bg:#f9faf6;--card:#ffffff;--ink:#26342b;--accent:#527434;--accent-deep:#3d5826;--accent-soft:#eef2e8;
+  --sub:#5d6a60;--line:#e1e6da;--edge:#b3bdaf;--take-bg:#ffffff;--banner-bg:transparent;--banner-ink:#26342b;
+  --font-head:"Noto Serif TC",serif;--w-head:900;--r:10px;--r-card:4px;--card-border:0;--card-shadow:none}
+.card{border-top:1px solid var(--line);border-radius:0;margin:0;padding:26px 4px;background:transparent}
+.wrap>.card:first-of-type,.gp>.card:first-of-type{border-top:0}
+.when{font-size:40px;letter-spacing:.04em;text-align:left;padding-bottom:10px;border-bottom:3px solid var(--accent);display:block}
+.gp .when{font-size:46px}
+.thanks{font-size:30px;border-top:1px solid var(--ink);border-bottom:1px solid var(--ink);border-radius:0;padding:18px 0;letter-spacing:.08em}
+.dish{border-width:0 0 1px;border-radius:0;padding:14px 4px;background:transparent}
+.dish.on{background:var(--accent-soft);border-color:var(--accent);padding-left:12px}
+.big{border-radius:var(--r);letter-spacing:.06em}
+.note{border-radius:0;background:transparent;border-left:4px solid var(--accent);font-style:normal}
+h1{font-size:40px;letter-spacing:.06em}

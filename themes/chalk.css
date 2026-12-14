@@ -1,0 +1,22 @@
+/* 10 黑板菜單：像巷口餐館的手寫黑板，粉筆白與粉筆黃 */
+@import url("https://cdn.jsdelivr.net/npm/@fontsource/lxgw-wenkai-tc@5/400.css"); @import url("https://cdn.jsdelivr.net/npm/@fontsource/lxgw-wenkai-tc@5/700.css");
+@import url("https://cdn.jsdelivr.net/npm/@fontsource/chiron-hei-hk@5/400.css"); @import url("https://cdn.jsdelivr.net/npm/@fontsource/chiron-hei-hk@5/700.css");
+:root{--bg:#2b3a33;--card:transparent;--ink:#f5f3ea;--accent:#f4d35e;--accent-ink:#22302a;--accent-deep:#ffe28a;--accent-soft:rgba(244,211,94,.14);
+  --sub:#c9d3cc;--line:rgba(245,243,234,.28);--edge:rgba(245,243,234,.55);--take-bg:transparent;--banner-bg:transparent;--banner-ink:#f29e9e;--heart:#f29e9e;--icon:#f4d35e;
+  --red:#f29e9e;--red-soft:rgba(242,158,158,.15);
+  --font-head:"LXGW WenKai TC",serif;--w-head:700;--r:12px;--r-card:6px;--card-border:2px dashed rgba(245,243,234,.35)}
+body{background:radial-gradient(80% 50% at 30% 20%,rgba(255,255,255,.06),transparent),radial-gradient(60% 40% at 80% 80%,rgba(255,255,255,.04),transparent),#2b3a33}
+html{background:#6b4a32}
+body{border:14px solid #6b4a32;outline:2px solid #4d3323;outline-offset:-14px;min-height:100vh;box-sizing:border-box}
+.wrap{padding:20px 14px 120px}
+h1,h2,.when,.elder-title{color:#f5f3ea;font-size:34px}
+.when{font-size:40px}
+.wantsec h2{color:#f4d35e} .takesec h2{color:#f29e9e;--icon:#f29e9e}
+.thanks{font-size:34px;border:2px dashed #f29e9e}
+.dish,.no,input[type=text],textarea,.step,.top button,.tab,.msg,.seg button{background:rgba(255,255,255,.04)}
+.dish{border:2px solid rgba(245,243,234,.3)}
+.dish.on{color:#f4d35e}
+.no.on{background:#f5f3ea;color:#2b3a33}
+.av{background:rgba(255,255,255,.1);color:#f4d35e}
+.sheet{background:#2b3a33}
+.toast{background:#f5f3ea;color:#2b3a33}

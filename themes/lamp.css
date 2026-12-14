@@ -1,0 +1,14 @@
+/* 5 夜歸燈：晚上的深藍，家裡那盞暖黃燈；人數像燈一樣亮 */
+@import url("https://cdn.jsdelivr.net/npm/@fontsource/chiron-hei-hk@5/400.css"); @import url("https://cdn.jsdelivr.net/npm/@fontsource/chiron-hei-hk@5/800.css");
+:root{--bg:#172030;--card:#212c3f;--ink:#f3efe6;--accent:#f2b84b;--accent-ink:#1b2333;--accent-deep:#ffcc66;--accent-soft:#2e3a50;
+  --sub:#b7bfcd;--line:#33415a;--edge:#6b7893;--take-bg:#1d2738;--banner-bg:#f2b84b;--banner-ink:#1b2333;--heart:#c2402a;--icon:#f2b84b;
+  --red:#ff9b8a;--red-soft:#3a2730;
+  --font-head:"Chiron Hei HK",sans-serif;--w-head:800;--r:18px;--r-card:24px;--card-border:1px solid #33415a}
+body{background:radial-gradient(120% 60% at 50% -10%,rgba(242,184,75,.28),transparent 60%),#172030}
+.count b{color:#ffd27a;text-shadow:0 0 24px rgba(242,184,75,.65)}
+.go.on{box-shadow:0 0 0 5px rgba(242,184,75,.3),0 0 30px rgba(242,184,75,.35)}
+.dish.on{color:#ffd27a}
+.no.on{background:#f3efe6;color:#172030}
+.av{background:#2e3a50;color:#f2b84b}
+.note{background:#2b3548}
+.ic.cam{background:#6b7893}
