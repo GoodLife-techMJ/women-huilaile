@@ -113,8 +113,10 @@ function header(){
 function tabs(always){
   if (S.meals.length < (always ? 1 : 2)) return '';
   const cur = mealOf();
-  return `<div class="tabs">${S.meals.map(m =>
-    `<button class="tab ${m.id===cur.id?'on':''}" onclick="pickMeal('${m.id}')">${shortWhen(m)}</button>`).join('')}</div>`;
+  const by = m => { const c = S.members.find(x => x.id === m.createdBy);
+    return c ? `<span class="by">${avatar(c, 'mini')}${m.createdBy === meId ? '我' : esc(c.name)}發起</span>` : ''; };
+  return `<div class="tabs" role="tablist" aria-label="選聚餐日期">${S.meals.map(m =>
+    `<button class="tab ${m.id===cur.id?'on':''}" role="tab" aria-selected="${m.id===cur.id}" onclick="pickMeal('${m.id}')"><span class="tw">${shortWhen(m)}</span>${by(m)}</button>`).join('')}</div>`;
 }
 function comingList(meal){
   const kids = S.members.filter(m => !isElder(m));
@@ -177,7 +179,7 @@ function renderKid(){
   h += `<button class="big plain" onclick="openCreate()">＋ 發起新的聚餐</button>
         <button class="big plain" onclick="openMenu()">${ic('pencil')}編輯菜單</button>
         ${meal.createdBy===meId ? `<button class="big plain" style="color:var(--red);border-color:var(--red)" onclick="delMeal()">取消這場聚餐</button>`:''}`;
-  $('#app').innerHTML = h;
+  $('#app').innerHTML = h; showCurTab();
 }
 
 /* ---------- 爺爺奶奶頁（只看結果，字最大） ---------- */
@@ -231,7 +233,7 @@ function renderElder(){
 
   h += `<button class="big plain" onclick="refresh().then(()=>toast('已更新'))">${ic('refresh')}重新看一次</button>
         <button class="big plain" onclick="openCreate()">叫孫子回來吃飯</button></div>`;
-  $('#app').innerHTML = h;
+  $('#app').innerHTML = h; showCurTab();
 }
 
 /* ---------- 第一次設定：手機號碼 → 找回資料，或填名字＋大頭貼 ---------- */
@@ -406,6 +408,7 @@ async function saveSetup(){
 
 /* ---------- 回覆：每次點選就自動送出 ---------- */
 function pickMeal(id){ flush(); curMeal = id; draft = null; render(); scrollTo(0,0); }
+function showCurTab(){ const t = document.querySelector('.tab.on'); if (t) t.scrollIntoView({ inline:'center', block:'nearest' }); }
 function setComing(v){ draft.coming = v; render(); save(true); }
 function toggleWant(d){ const w = draft.wants; const i = w.indexOf(d); i>=0 ? w.splice(i,1) : w.push(d);
   if (!draft.coming) draft.coming = 'yes'; render(); save(); }

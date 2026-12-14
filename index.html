@@ -10,13 +10,13 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="theme-color" content="#3c7a3b">
-<link rel="stylesheet" href="style.css?v=12">
+<link rel="stylesheet" href="style.css?v=13">
 <link rel="stylesheet" id="theme-css">
 <script src="config.js?v=10"></script>
 <script>
   // 主題：config.js 的 THEME，或網址加 ?theme=名稱 試看
   (function(){ var t = new URLSearchParams(location.search).get('theme') || window.THEME;
-    if (t && /^[a-z0-9-]+$/.test(t)) document.getElementById('theme-css').href = 'themes/' + t + '.css?v=8'; })();
+    if (t && /^[a-z0-9-]+$/.test(t)) document.getElementById('theme-css').href = 'themes/' + t + '.css?v=9'; })();
 </script>
 </head>
 <body data-page="kid">
@@ -24,6 +24,6 @@
 <div class="mask" id="mask"><div class="sheet" id="sheet"></div></div>
 <div class="toast" id="toast"></div>
 <input type="file" id="file" accept="image/*" hidden>
-<script src="app.js?v=13"></script>
+<script src="app.js?v=14"></script>
 </body>
 </html>
