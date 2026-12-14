@@ -77,8 +77,14 @@ function replyOf(mealId, memberId){
            : { coming:'', wants:[], custom:'', takeout:{}, note:'' };
 }
 
+const CACHE_KEY = 'family-meal-cache';
+let firstLoad = true;
 async function refresh(){
-  try { S = await call('state'); }
+  if (firstLoad) {                       // 先顯示上次的內容，不用等連線
+    firstLoad = false;
+    try { const c = JSON.parse(localStorage.getItem(CACHE_KEY)); if (c && c.menu) { S = c; render(); } } catch(e){}
+  }
+  try { S = await call('state'); try { localStorage.setItem(CACHE_KEY, JSON.stringify(S)) } catch(e){} }
   catch(e){ toast('連線不穩，再試一次'); return; }
   if (meId && (!me() || isElder(me()))) meId = null;
   render();
