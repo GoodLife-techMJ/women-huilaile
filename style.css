@@ -165,3 +165,13 @@ h1{display:flex;justify-content:center;align-items:center}
 .tabs.flash{animation:tabflash 1.2s ease 2}
 @keyframes tabflash{50%{box-shadow:0 0 0 4px var(--accent);border-radius:18px}}
 @media (prefers-reduced-motion:reduce){.tabs.flash{animation:none}}
+
+/* 其他想吃的：一項一顆標籤 */
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:4px 0 10px}
+.chip{display:inline-flex;align-items:center;gap:4px;padding:6px 6px 6px 16px;border-radius:999px;font-size:var(--fs-s);font-weight:700;
+  background:var(--accent-soft);color:var(--ink,#1f2a1c);border:1px solid rgba(60,122,59,.25)}
+.chip button{width:36px;height:36px;border-radius:50%;border:0;background:rgba(255,255,255,.8);font-size:22px;line-height:1;color:#7a8475}
+.addrow{display:flex;gap:8px;align-items:stretch}
+.addrow input{flex:1;min-width:0}
+.addbtn{flex:none;padding:0 22px;border-radius:999px;border:0;font-size:var(--fs-s);font-weight:700;color:#fff;
+  background:linear-gradient(180deg,#4c914a,#3c7a3b);box-shadow:inset 0 1px 0 rgba(255,255,255,.45),0 6px 14px rgba(60,122,59,.25)}

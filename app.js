@@ -157,7 +157,12 @@ function renderKid(){
     <div class="dishes">${S.menu.map(d => { const c = wantCount(d);
       return `<button class="dish ${r.wants.includes(d)?'on':''}" onclick="toggleWant('${esc(d)}')"><span class="ck"></span><span class="dn">${esc(d)}</span>${c?`<small>${c} 人想吃</small>`:''}</button>`; }).join('')}</div>
     <label class="t">其他想吃的</label>
-    <input type="text" id="custom" value="${esc(r.custom)}" placeholder="例如：奶奶的紅豆湯" oninput="edit('custom',this.value)">
+    ${customList(r.custom).length ? `<div class="chips">${customList(r.custom).map((x,i) =>
+      `<span class="chip">${esc(x)}<button onclick="rmCustom(${i})" aria-label="刪掉${esc(x)}">×</button></span>`).join('')}</div>` : ''}
+    <div class="addrow"><input type="text" id="custom" placeholder="${customList(r.custom).length ? '再打一樣' : '例如：奶奶的紅豆湯'}" enterkeyhint="done"
+      onkeydown="if(event.key==='Enter'&&!event.isComposing){event.preventDefault();addCustom()}">
+      <button class="addbtn" onclick="addCustom()">加入</button></div>
+    <div class="hint" style="margin-top:6px">打一樣按一次「加入」</div>
   </div>`;
 
   h += `<div class="card takesec"><div class="thanks">謝謝爺爺奶奶<br>填滿冰箱 ${ic('heart')}</div>
@@ -414,6 +419,14 @@ function toggleWant(d){ const w = draft.wants; const i = w.indexOf(d); i>=0 ? w.
   if (!draft.coming) draft.coming = 'yes'; render(); save(); }
 function stepTake(d, n){ const q = Math.max(0, (draft.takeout[d]||0) + n); if (q) draft.takeout[d] = q; else delete draft.takeout[d]; render(); save(); }
 function edit(k, v){ draft[k] = v; save(); }
+const customList = c => String(c || '').split(/[、,，\n]+/).map(x => x.trim()).filter(Boolean);
+function addCustom(){
+  const el = $('#custom'); const items = customList(el.value); if (!items.length) { el.focus(); return; }
+  const list = customList(draft.custom); items.forEach(x => { if (!list.includes(x)) list.push(x); });
+  draft.custom = list.join('、'); if (!draft.coming) draft.coming = 'yes';
+  render(); save(true); const n = $('#custom'); if (n) n.focus();
+}
+function rmCustom(i){ const list = customList(draft.custom); list.splice(i, 1); draft.custom = list.join('、'); render(); save(true); }
 async function sayThanks(){
   draft.thanks = true; save(true); await flush();
   toast('已說謝謝！');
