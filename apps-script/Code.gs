@@ -3,12 +3,15 @@
  *
  * 這支程式只負責「存取資料」，網頁放在 GitHub Pages。
  * 安裝：
- * 1. 開一個新的 Google 試算表 → 擴充功能 → Apps Script
- * 2. 把這個檔案的內容貼到 Code.gs（取代原本的內容）
+ * 1. 到 script.google.com 新增專案（或從試算表的 擴充功能 → Apps Script）
+ * 2. 把這個檔案的內容貼到 Code.gs（取代原本的內容），並把下面的 SHEET_ID 改成你的試算表
  * 3. 部署 → 新增部署作業 → 類型選「網頁應用程式」
  *    執行身分：我　／　誰可以存取：所有人
  * 4. 複製網址（結尾是 /exec），貼到網站的 config.js
  */
+
+// 存資料的試算表 ID（試算表網址 /d/ 和 /edit 中間那串）。留空白則使用綁定的試算表。
+const SHEET_ID = '17dJTnEpSz6gjT2s8Y34hFBIC53_CNpfxiYZXG6YqtMk';
 
 const SHEETS = {
   Members: ['id', 'name', 'role', 'avatar', 'created'],
@@ -37,7 +40,7 @@ function json_(o) {
 }
 
 function sh_(name) {
-  const ss = SpreadsheetApp.getActive();
+  const ss = SHEET_ID ? SpreadsheetApp.openById(SHEET_ID) : SpreadsheetApp.getActive();
   let s = ss.getSheetByName(name);
   if (!s) {
     s = ss.insertSheet(name);
