@@ -113,16 +113,16 @@ label.t{display:block;font-size:var(--fs-m);font-weight:700;margin:18px 0 8px}
 .elder-title{font-size:30px;font-weight:var(--w-head);text-align:center;padding:6px 0;color:var(--accent);display:flex;justify-content:center;align-items:center}
 h1{display:flex;justify-content:center;align-items:center}
 
-/* 圖示：用圖片的形狀，顏色跟著主題（icons/ 換同檔名即可） */
-.ic{display:inline-block;flex:none;width:1.15em;height:1.15em;margin-right:.35em;background:var(--icon);
-  -webkit-mask:var(--m) center/contain no-repeat;mask:var(--m) center/contain no-repeat}
-.ic-home{--m:url(icons/home.png)} .ic-announce{--m:url(icons/announce.png)} .ic-bowl{--m:url(icons/bowl.png)}
-.ic-heart{--m:url(icons/heart.png);background:var(--heart);margin:0 0 0 .25em;vertical-align:-.15em}
-.ic-takeout{--m:url(icons/takeout.png)} .ic-pencil{--m:url(icons/pencil.png)} .ic-refresh{--m:url(icons/refresh.png)}
-.ic-chat{--m:url(icons/chat.png)} .ic-camera{--m:url(icons/camera.png)}
-.go .ic{background:var(--accent-ink)}
-.note .ic{vertical-align:-.2em}
-.ic.cam{width:64px;height:64px;margin:0;background:var(--edge)}
+/* 圖示：icons/ 裡的彩色 PNG（換同檔名即可） */
+.ic{display:inline-block;flex:none;width:1.25em;height:1.25em;margin-right:.35em;vertical-align:-.25em;
+  background:var(--m) center/contain no-repeat}
+.ic-home{--m:url(icons/home.png?v=7)} .ic-announce{--m:url(icons/announce.png?v=7)} .ic-bowl{--m:url(icons/bowl.png?v=7)}
+.ic-heart{--m:url(icons/heart.png?v=7);margin:0 0 0 .25em} .ic-takeout{--m:url(icons/takeout.png?v=7)}
+.ic-pencil{--m:url(icons/pencil.png?v=7)} .ic-refresh{--m:url(icons/refresh.png?v=7)}
+.ic-chat{--m:url(icons/chat.png?v=7)} .ic-camera{--m:url(icons/camera.png?v=7)}
+/* 放在有底色的地方（按鈕、吊牌）時，墊一個白色圓底讓彩色圖示看得清楚 */
+.go .ic,h2 .ic{background-color:#fff;border-radius:50%;background-size:72%;width:1.45em;height:1.45em;box-shadow:0 1px 3px rgba(0,0,0,.15)}
+.ic.cam{width:84px;height:84px;margin:0}
 .chk{display:inline-block;width:.5em;height:.9em;border:solid currentColor;border-width:0 .16em .16em 0;
   transform:rotate(45deg);margin:-.2em .6em 0 .1em}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}

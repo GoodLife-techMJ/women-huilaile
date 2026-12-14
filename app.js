@@ -68,7 +68,7 @@ const parseJ = (s, d) => { try { return typeof s === 'string' ? JSON.parse(s || 
 /* ================= 狀態 ================= */
 let S = { members:[], menu:[], takeMenu:[], meals:[], replies:[] };
 let meId = (()=>{ try { return localStorage.getItem('family-meal-me') } catch(e){ return null } })();
-let curMeal = null, mode = null, pending = null, draft = null;
+let curMeal = null, mode = null, pending = null, draft = null, saving = false;
 
 const me = () => S.members.find(m => m.id === meId);
 const mealOf = () => S.meals.find(m => m.id === curMeal) || S.meals[0];
@@ -85,7 +85,12 @@ async function refresh(){
     firstLoad = false;
     try { const c = JSON.parse(localStorage.getItem(CACHE_KEY)); if (c && c.menu) { S = c; render(); } } catch(e){}
   }
-  try { S = await call('state'); try { localStorage.setItem(CACHE_KEY, JSON.stringify(S)) } catch(e){} }
+  try {
+    const fresh = await call('state');
+    if (pending || saving) return;       // 正在送出自己的修改時，不要用舊資料蓋掉
+    S = fresh; draft = null;              // 用最新資料重建自己的回覆
+    try { localStorage.setItem(CACHE_KEY, JSON.stringify(S)) } catch(e){}
+  }
   catch(e){ toast('連線不穩，再試一次'); return; }
   if (meId && (!me() || isElder(me()))) meId = null;
   render();
@@ -271,6 +276,7 @@ function save(now){ clearTimeout(pending); pending = setTimeout(flush, now ? 0 :
 async function flush(){
   if (!pending || !draft) return; clearTimeout(pending); pending = null;
   const d = { ...draft, memberId: meId };
+  saving = true;
   try {
     await call('reply', d);
     const i = S.replies.findIndex(r => r.mealId===d.mealId && r.memberId===meId);
@@ -279,6 +285,7 @@ async function flush(){
     toast('已送出');
     if (document.activeElement.tagName !== 'INPUT' && document.activeElement.tagName !== 'TEXTAREA') render();
   } catch(e){ toast('沒送出去，再按一次'); }
+  finally { saving = false; }
 }
 
 /* ---------- 發起聚餐 ---------- */

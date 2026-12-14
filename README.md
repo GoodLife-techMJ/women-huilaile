@@ -27,4 +27,4 @@
 ## 圖示
 
 `icons/` 裡的 9 張 PNG（home、announce、bowl、heart、takeout、pencil、refresh、chat、camera）。
-換成同檔名的透明背景 PNG 即可；圖示顏色會跟著樣式自動上色。
+換成同檔名的透明背景 PNG 即可（彩色圖片會照原色顯示）。
